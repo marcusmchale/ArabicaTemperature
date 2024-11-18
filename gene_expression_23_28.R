@@ -138,18 +138,24 @@ varieties <- levels(sample_details$s2c$variety)
 contrast_each_variety_strings <- sapply(varieties, contrast_variety_temperature_string)
 contrast_each_variety <- do.call(makeContrasts, c(contrast_each_variety_strings, list(levels=make.names(colnames(design)))))
 varieties_fit <- limma::treat(limma::contrasts.fit(fit, contrast_each_variety), lfc=lfc)
+
+dir.create(file.path(pathing$base_path, 'temperature'), showWarnings = F)
 variety_result <- function(var_name) {
-  limma::topTreat(varieties_fit, p.value=alpha, number=Inf, coef=var_name)
+  result <- limma::topTreat(varieties_fit, p.value=alpha, number=Inf, coef=var_name) |>
+	tibble::rownames_to_column("GeneID")
+  write.table(result, file = file.path(pathing$base_path, 'temperature', paste0(var_name,'.tsv')), sep="\t", row.names = F)
 }
 variety_results <- lapply(varieties, variety_result)
 names(variety_results) <- varieties
 limma::decideTests(varieties_fit) |> summary()
 
-contrast_all_temperature <- paste0(unname(sapply(varieties, contrast_variety_temperature_string)))
-contrast_all_temperature <- do.call(makeContrasts, c(contrast_all_temperature, list(levels=make.names(colnames(design)))))
+contrast_all_temperature_string <- paste0(unname(sapply(varieties, contrast_variety_temperature_string)))
+contrast_all_temperature <- do.call(makeContrasts, c(contrast_all_temperature_string, list(levels=make.names(colnames(design)))))
 contrast_all_temperature <- rowMeans(contrast_all_temperature)
 temperature_fit <- limma::treat(limma::contrasts.fit(fit, contrast_all_temperature), lfc=lfc)
-temperature_result <- limma::topTreat(temperature_fit, p.value=alpha, number=Inf)
+temperature_result <- limma::topTreat(temperature_fit, p.value=alpha, number=Inf) |>
+	tibble::rownames_to_column("GeneID")
+write.table(temperature_result, file = file.path(pathing$base_path, 'temperature', 'all_varieties.tsv'), sep="\t", row.names = F)
 limma::decideTests(temperature_fit) |> summary()
 
 families <- levels(sample_details$s2c$family)
@@ -165,19 +171,85 @@ contrast_heterozygosity_string <- function(family_name, het_class1, het_class2) 
   het2 <- family_member(family_name, het_class2)
   paste0("((", paste0(het1, collapse=' + '), ') - (', paste0(het2, collapse=' + '), "))")
 }
-contrast_heterozygosity_strings <- list(
-  "Wild - Hybrid" = paste(as.vector(sapply(families, contrast_heterozygosity_string, "Wild", "Hybrid")), collapse=' + '),
-  "Wild - Inbred" = paste(as.vector(sapply(families, contrast_heterozygosity_string, "Wild", "Inbred")), collapse=' + '),
-  "Inbred - Hybrid" = paste(as.vector(sapply(families, contrast_heterozygosity_string, "Inbred", "Hybrid")), collapse=' + ')
+contrast_domestication_string <- list(
+  "Pure - Wild" = paste(as.vector(sapply(families, contrast_heterozygosity_string, "Pure", "Wild")), collapse=' + ')
 )
-contrast_all_heterozygosity <- do.call(makeContrasts, c(contrast_heterozygosity_strings, list(levels=make.names(colnames(design)))))
-heterozygosity_fit <- limma::treat(limma::contrasts.fit(fit, contrast_all_heterozygosity), lfc=lfc)
-heterozygosity_result <- limma::topTreat(heterozygosity_fit, p.value=alpha, number=Inf)
-limma::decideTests(heterozygosity_fit) |> summary()
+contrast_domestication <- do.call(makeContrasts, c(contrast_domestication_string, list(levels=make.names(colnames(design)))))
+domestication_fit <- limma::treat(limma::contrasts.fit(fit, contrast_domestication), lfc=lfc)
+domestication_result <- limma::topTreat(domestication_fit, p.value=alpha, number=Inf) |>
+	tibble::rownames_to_column("GeneID")
+dir.create(file.path(pathing$base_path, "domestication"), showWarnings = F)
+write.table(domestication_result, file = file.path(pathing$base_path, 'domestication', 'Pure - Wild.tsv'), sep="\t", row.names = F)
+limma::decideTests(domestication_fit) |> summary()
 
-#todo look at interaction between heterozygosity class and temperature,
-# i.e. where each level of heterozygosity does not respond to temperature in the same way
+# Contrasts for heterosis
+contrast_heterosis_strings <- list(
+  "Family A: Hybrid - Wild" = paste(contrast_heterozygosity_string("A", "Hybrid", "Wild"), collapse=' + '),
+  "Family B: Hybrid - Wild" = paste(contrast_heterozygosity_string("B", "Hybrid", "Wild"), collapse=' + '),
+  "Family C: Hybrid - Wild" = paste(contrast_heterozygosity_string("C", "Hybrid", "Wild"), collapse=' + '),
+  "Family A: Hybrid - Pure" = paste(contrast_heterozygosity_string("A", "Hybrid", "Pure"), collapse=' + '),
+  "Family B: Hybrid - Pure" = paste(contrast_heterozygosity_string("B", "Hybrid", "Pure"), collapse=' + '),
+  "Family C: Hybrid - Pure" = paste(contrast_heterozygosity_string("C", "Hybrid", "Pure"), collapse=' + ')
+)
+contrast_heterosis <- do.call(makeContrasts, c(contrast_heterosis_strings, list(levels=make.names(colnames(design)))))
+heterosis_fit <- limma::treat(limma::contrasts.fit(fit, contrast_heterosis), lfc=lfc)
+dir.create(file.path(pathing$base_path, 'heterosis'), showWarnings = F)
+heterosis_result <- function(family_name) {
+  dir.create(file.path(pathing$base_path, 'heterosis', family_name), showWarnings = F)
+  wild_result <- limma::topTreat(heterosis_fit, p.value=alpha, number=Inf, coef=paste0("Family ", family_name,": Hybrid - Wild")) |>
+	tibble::rownames_to_column("GeneID")
+  write.table(wild_result, file = file.path(pathing$base_path, 'heterosis', family_name, 'Hybrid - Wild.tsv'), sep="\t", row.names = F)
+  pure_result <- limma::topTreat(heterosis_fit, p.value=alpha, number=Inf, coef=paste0("Family ", family_name,": Hybrid - Pure")) |>
+	tibble::rownames_to_column("GeneID")
+  write.table(pure_result, file = file.path(pathing$base_path, 'heterosis', family_name, 'Hybrid - Inbred.tsv'), sep="\t", row.names = F)
+  wild_result <- wild_result |> dplyr::select(GeneID, logFC) |>
+	dplyr::rename("Wild" = logFC)
+  pure_result <- pure_result |> dplyr::select(GeneID, logFC) |>
+	dplyr::rename("Inbred" = logFC)
+  dplyr::inner_join(wild_result, pure_result, by="GeneID") |>
+	dplyr::filter(sign(Wild)==sign(Inbred))
+}
+family_A_heterotic <- heterosis_result("A")
+family_B_heterotic <- heterosis_result("B")
+family_C_heterotic <- heterosis_result("C")
 
+AB_heterotic <- dplyr::inner_join(family_A_heterotic, family_B_heterotic, by="GeneID", suffix=c(".A",".B"))
+AC_heterotic <- dplyr::inner_join(family_A_heterotic, family_C_heterotic, by="GeneID", suffix=c(".A",".C"))
+BC_heterotic <- dplyr::inner_join(family_B_heterotic, family_C_heterotic, by="GeneID", suffix=c(".B",".C"))
+# Families A and B have 8 heterotic genes in common.
+write.table(AB_heterotic, file = file.path(pathing$base_path, 'heterosis', 'heterotic_family_A_and_B.tsv'), sep="\t", row.names = F)
+
+# Compare temperature responses across heterozygosity classes
+group_members_temperature <- function(heterozygosity_class, temperature_level) {
+  sample_details$s2c |> dplyr::filter(heterozygosity == heterozygosity_class, temperature == temperature_level) |>
+	dplyr::pull(group) |>
+	unique()
+}
+heterozygosity_temperature_contrast_string <- function(pair) {
+  het_class1 <- pair[1]
+  het_class_1_28 <- group_members_temperature(het_class1, '28°C')
+  het_class_1_23 <- group_members_temperature(het_class1, '23°C')
+  het_class_1_contrast_string <- paste0("(", het_class_1_28, " - ", het_class_1_23, ")", collapse = ' + ')
+  het_class2 <- pair[2]
+  het_class_2_28 <- group_members_temperature(het_class2, '28°C')
+  het_class_2_23 <- group_members_temperature(het_class2, '23°C')
+  het_class_2_contrast_string <- paste0("(", het_class_2_28, " - ", het_class_2_23, ")", collapse = ' + ')
+  paste0("(", het_class_1_contrast_string, ") - (", het_class_2_contrast_string, ")")
+}
+het_contrast_levels <- list(c("Pure", "Wild"), c("Wild", "Hybrid"), c("Pure", "Hybrid"))
+het_temperature_contrast_strings <- lapply(het_contrast_levels, heterozygosity_temperature_contrast_string)
+het_temperature_contrasts <- do.call(makeContrasts, c(het_temperature_contrast_strings, list(levels=colnames(design))))
+colnames(het_temperature_contrasts) <- lapply(het_contrast_levels, paste0, collapse=' - ' )
+
+heterozygosity_temperature_fit <- limma::treat(limma::contrasts.fit(fit, het_temperature_contrasts), lfc=lfc)
+dir.create(file.path(pathing$base_path, 'heterozygosity_temperature'), showWarnings = F)
+heterozygosity_temperature_result <- function(het_levels) {
+  result <- limma::topTreat(heterozygosity_temperature_fit, p.value=alpha, number=Inf, coef=paste0(het_levels, collapse = ' - ')) |>
+	tibble::rownames_to_column("GeneID")
+  write.table(result, file = file.path(pathing$base_path, 'heterozygosity_temperature', paste0(paste0(het_levels, collapse=' - '), '.tsv')), sep="\t", row.names = F)
+}
+lapply(het_contrast_levels, heterozygosity_temperature_result)
+limma::decideTests(heterozygosity_temperature_fit) |> summary()
 
 sink(NULL, type="message")
 sink(NULL, type="output")

@@ -11,7 +11,7 @@ samples_23_28 <- read.table("samples/samples_23_28.csv", header=T, sep=",", stri
   dplyr::select(variety, family, heterozygosity, maternal, paternal, pedigree) |>
   dplyr::distinct() |>
   dplyr::mutate(
-	heterozygosity = factor(heterozygosity, levels=c("Inbred", "Hybrid", "Wild")),
+	heterozygosity = factor(heterozygosity, levels=c("Pure", "Hybrid", "Wild")),
 	family = factor(family, levels=c("A","B","C")),
 	pedigree = factor(pedigree, levels=c("Maternal", "F1", "Paternal"))
   ) |>

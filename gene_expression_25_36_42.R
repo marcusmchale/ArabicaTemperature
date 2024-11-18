@@ -201,6 +201,7 @@ day_hour_string <- function(day_hour) {
 day_contrast_strings <- paste0(unname(sapply(treatment_times, day_hour_string)))
 day_contrasts <- do.call(makeContrasts, c(day_contrast_strings, list(levels=colnames(design))))
 colnames(day_contrasts) <- treatment_times
+
 # and where the responses differ from the typical temperatures+time response
 day_hour_interaction_string <- function(day_hour) {
   contrast_treatment_string <- contrast_treatments_strings[names(contrast_treatments_strings) == day_hour]
@@ -225,7 +226,7 @@ temperature_result <- function(coef) {
 lapply(colnames(treatment_interaction_contrasts), temperature_result)
 any_interaction <- limma::topTreat(treatment_interaction_fit, p.value=alpha, number=Inf, coef=colnames(interaction_contrasts)) |>
 	tibble::rownames_to_column("GeneID")
-write.table(any_interaction, file = file.path(pathing$base_path, 'temperature','any_interaction.tsv'), sep="\t", row.names = F)
+write.table(any_interaction, file = file.path(pathing$base_path, 'temperature_and_time','any_interaction.tsv'), sep="\t", row.names = F)
 
 sink(NULL, type="message")
 sink(NULL, type="output")
