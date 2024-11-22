@@ -1,7 +1,7 @@
-# Title     : Second analysis of TempHet data
-# Objective : A repeat of the earlier analysis using latest tools to provide the same outputs used in latest workflows
+# Title     : Analysis of heat wave data
+# Objective : Analysis using limma
 # Created by: marcus
-# Created on: 18/02/2021
+# Created on: 19/11/2024
 
 # install.packages('statmod')
 library(Transcriptomics)
@@ -177,9 +177,10 @@ temperature_each_time_result <- function(day_hour) {
   write.table(result, file = file.path(pathing$base_path, 'temperature_each_time', paste0(day_hour,'.tsv')), sep="\t", row.names = F)
 }
 lapply(paired_times, temperature_each_time_result)
+
 # Summarise the treatment differences by estimating the average difference across all paired times
 # Remove the single H6 measurement to avoid confounding effects of circadian clock
-# temperature affects clock genes and so interactions with time of day are expected
+# temperature affects clock genes and so interactions with time of day may be expected
 treatment_times <- paired_times[paired_times != '1.6']
 contrast_treatments_strings <- paste0(unname(sapply(treatment_times, temperature_contrast_string)))
 names(contrast_treatments_strings) <- treatment_times
@@ -187,9 +188,9 @@ contrast_treatment_times <- do.call(makeContrasts, c(contrast_treatments_strings
 colnames(contrast_treatment_times) <- treatment_times
 contrast_all_treatments_string <- paste0("(", paste0("(", contrast_treatments_strings, ")", collapse=' + '), ") / ", length(contrast_treatments_strings))
 contrast_treatment <- do.call(makeContrasts, c(contrast_all_treatments_string, list(levels=colnames(design))))
-colnames(contrast_treatment) <- 'Temperature'
+colnames(contrast_treatment) <- "Temperature"
 
-# Describes the typical trajectory across days, may be interesting
+# Describe the typical impact across days
 day_hour_string <- function(day_hour) {
     groups <- sample_details$s2c |>
 	dplyr::arrange(temperature) |>
@@ -202,7 +203,7 @@ day_contrast_strings <- paste0(unname(sapply(treatment_times, day_hour_string)))
 day_contrasts <- do.call(makeContrasts, c(day_contrast_strings, list(levels=colnames(design))))
 colnames(day_contrasts) <- treatment_times
 
-# and where the responses differ from the typical temperatures+time response
+# and where responses differ from the typical temperatures+time response
 day_hour_interaction_string <- function(day_hour) {
   contrast_treatment_string <- contrast_treatments_strings[names(contrast_treatments_strings) == day_hour]
   other_treatment_contrasts <- contrast_treatments_strings[names(contrast_treatments_strings) != day_hour]

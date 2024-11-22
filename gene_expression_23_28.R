@@ -1,7 +1,7 @@
-# Title     : Second analysis of TempHet data
-# Objective : A repeat of the earlier analysis using latest tools to provide the same outputs used in latest workflows
+# Title     : Analysis of TempHet data
+# Objective : Analysis using limma
 # Created by: marcus
-# Created on: 18/02/2021
+# Created on: 19/1/2024
 
 # install.packages('statmod')
 library(Transcriptomics)
@@ -118,14 +118,19 @@ write.table(
   row.names = F
 )
 
+varieties <- levels(sample_details$s2c$variety)
+families <- levels(sample_details$s2c$family)
+heterozygosity_classes <- levels(sample_details$s2c$heterozygosity)
+
 model <- ~ 0 + group
 design <- model.matrix(model, sample_details$s2c)
 colnames(design) <- substr(colnames(design), start=6, stop=nchar(colnames(design)))
-
 voom_object <- limma::voom(dge_list, design)
 fit <- limma::lmFit(voom_object, design)
 fit <- limma::eBayes(fit)
+limma::decideTests(fit) |> summary()
 
+# First consider the temperature effect on each variety
 contrast_variety_temperature_string <- function(var_name) {
   groups <- sample_details$s2c |>
 	dplyr::arrange(temperature) |>
@@ -134,122 +139,208 @@ contrast_variety_temperature_string <- function(var_name) {
 	unique()
   paste0(groups[2], ' - ', groups[1])
 }
-varieties <- levels(sample_details$s2c$variety)
 contrast_each_variety_strings <- sapply(varieties, contrast_variety_temperature_string)
 contrast_each_variety <- do.call(makeContrasts, c(contrast_each_variety_strings, list(levels=make.names(colnames(design)))))
 varieties_fit <- limma::treat(limma::contrasts.fit(fit, contrast_each_variety), lfc=lfc)
-
+limma::decideTests(varieties_fit) |> summary()
+# Not many DEGs due to limited replication for each variety (sometimes a single rep at each temperature).
+#	    Centroamericano T5296 Rume Sudan    H3 Caturra  E531 Starmaya T4905 Marsellesa
+#Down                39     8         29     0       3     1       13     4          4
+#NotSig           35819 35888      35857 35898   35898 35900    35879 35891      35895
+#Up                  43     5         15     3       0     0        9     6          2
+table(sample_details$s2c$family, sample_details$s2c$heterozygosity, sample_details$s2c$temperature)
+# Report these results
 dir.create(file.path(pathing$base_path, 'temperature'), showWarnings = F)
 variety_result <- function(var_name) {
-  result <- limma::topTreat(varieties_fit, p.value=alpha, number=Inf, coef=var_name) |>
+  result <- limma::topTreat(varieties_fit, number=Inf, coef=var_name) |>
 	tibble::rownames_to_column("GeneID")
   write.table(result, file = file.path(pathing$base_path, 'temperature', paste0(var_name,'.tsv')), sep="\t", row.names = F)
 }
-variety_results <- lapply(varieties, variety_result)
-names(variety_results) <- varieties
-limma::decideTests(varieties_fit) |> summary()
+lapply(varieties, variety_result)
 
-contrast_all_temperature_string <- paste0(unname(sapply(varieties, contrast_variety_temperature_string)))
-contrast_all_temperature <- do.call(makeContrasts, c(contrast_all_temperature_string, list(levels=make.names(colnames(design)))))
-contrast_all_temperature <- rowMeans(contrast_all_temperature)
-temperature_fit <- limma::treat(limma::contrasts.fit(fit, contrast_all_temperature), lfc=lfc)
-temperature_result <- limma::topTreat(temperature_fit, p.value=alpha, number=Inf) |>
-	tibble::rownames_to_column("GeneID")
-write.table(temperature_result, file = file.path(pathing$base_path, 'temperature', 'all_varieties.tsv'), sep="\t", row.names = F)
-limma::decideTests(temperature_fit) |> summary()
+# Consider a model with temperature as a fixed effect, then we have at least two replicates per genotype.
+# First consider the evidence for interactions variety:temperature
+full_design <- model.matrix(~ variety * temperature, sample_details$s2c)
+colnames(full_design) <- make.names(colnames(full_design))
+full_voom_object <- limma::voom(dge_list, full_design)
+full_fit <- limma::lmFit(full_voom_object, full_design)
+full_fit <- limma::eBayes(full_fit)
+interacting <- limma::topTable(full_fit, coef=colnames(full_fit)[11:18], p.value = alpha, number=Inf)
+nrow(interacting)  # 250 genes with evidence of interaction between temperature and variety
 
-families <- levels(sample_details$s2c$family)
-family_member <- function(family_name, heterozygosity_class) {
-  sample_details$s2c |>
-	dplyr::arrange(temperature) |>
-	dplyr::filter(family == family_name, heterozygosity == heterozygosity_class) |>
-	dplyr::pull(group) |>
-	unique()
-}
-contrast_heterozygosity_string <- function(family_name, het_class1, het_class2) {
-  het1 <- family_member(family_name, het_class1)
-  het2 <- family_member(family_name, het_class2)
-  paste0("((", paste0(het1, collapse=' + '), ') - (', paste0(het2, collapse=' + '), "))")
-}
-contrast_domestication_string <- list(
-  "Pure - Wild" = paste(as.vector(sapply(families, contrast_heterozygosity_string, "Pure", "Wild")), collapse=' + ')
+# We should also consider whether there is still a main effect of temperature
+# despite the presence of such interactions
+details_mod <- sample_details$s2c
+contrasts(details_mod$variety) <- contr.sum(length(varieties))
+var_sum_design <- model.matrix(~ variety * temperature, details_mod)
+colnames(var_sum_design) <- make.names(colnames(var_sum_design))
+var_sum_voom_object <- limma::voom(dge_list, var_sum_design)
+var_sum_fit <- limma::lmFit(var_sum_voom_object, var_sum_design)
+var_sum_fit <- limma::eBayes(var_sum_fit)
+temperature_effect_var_sum <- limma::topTable(var_sum_fit, coef="temperature28.C", p.value = alpha, number=Inf)
+nrow(temperature_effect_var_sum)  # 5642 genes with a main effect of temperature, even considering interactions.
+# Genes that have significant interactions but still have a main effect
+length(intersect(rownames(interacting), rownames(temperature_effect_var_sum)))  # 75 genes
+
+# So for modeling a fixed effect of temperature we should consider:
+#  - genes without evidence of interaction,
+#   - genes with an interaction but still a main effect.
+to_remove <- rownames(interacting)[!rownames(interacting) %in% rownames(temperature_effect_var_sum)]
+length(to_remove)  #175 genes
+
+# Remove genes that variety interacts with temperature and there is no significant main effect of temperature.
+nrow(dge_list) # 35901
+dge_list <- dge_list[!rownames(dge_list) %in% to_remove,]
+nrow(dge_list) # 35726
+
+# Build a new fit for the additive design
+additive_design <- model.matrix(~0 + variety + temperature, sample_details$s2c)
+colnames(additive_design) <- make.names(c(varieties, 'Temperature28'))
+additive_fit <- limma::lmFit(voom_object, additive_design)
+additive_fit <- limma::eBayes(additive_fit)
+limma::decideTests(additive_fit) |> summary()
+
+# Further consider evidence for temperature responses varying
+#   - across heterozygosity class or family level.
+# First consider heterozygosity class by adding coefficients for heterozygosity:temperature
+nested_design <- cbind(
+  additive_design,
+  "Pure.28" = sample_details$s2c$heterozygosity == "Pure" & sample_details$s2c$temperature == "28°C",
+  "Wild.28" = sample_details$s2c$heterozygosity == "Wild" & sample_details$s2c$temperature == "28°C"
 )
-contrast_domestication <- do.call(makeContrasts, c(contrast_domestication_string, list(levels=make.names(colnames(design)))))
-domestication_fit <- limma::treat(limma::contrasts.fit(fit, contrast_domestication), lfc=lfc)
-domestication_result <- limma::topTreat(domestication_fit, p.value=alpha, number=Inf) |>
+# These effects will then be relative to the effect of 28c for hybrids
+nested_voom_object <- limma::voom(dge_list, nested_design)
+nested_fit <- limma::lmFit(nested_voom_object, nested_design)
+nested_fit <- limma::eBayes(nested_fit)
+nested_contrasts <- limma::makeContrasts(
+  "Pure.28","Wild.28","Pure.28 - Wild.28",
+  levels=colnames(nested_design)
+)
+nested_contrast_fit <- limma::contrasts.fit(nested_fit, nested_contrasts)
+nested_contrast_fit <- limma::eBayes(nested_contrast_fit)
+limma::decideTests(nested_contrast_fit) |> summary()
+# Not able to detect any genes with heterozygosity specific temperature responses.
+
+# Test the same for family
+nested_design <- cbind(
+  additive_design,
+  "B.28" = sample_details$s2c$family == "B" & sample_details$s2c$temperature == "28°C",
+  "C.28" = sample_details$s2c$family == "C" & sample_details$s2c$temperature == "28°C"
+)
+# this is then relative to 28 effect in family A
+nested_voom_object <- limma::voom(dge_list, nested_design)
+nested_fit <- limma::lmFit(nested_voom_object, nested_design)
+nested_fit <- limma::eBayes(nested_fit)
+nested_contrasts <- limma::makeContrasts(
+  "B.28", "C.28", "B.28 - C.28",
+  levels=colnames(nested_design)
+)
+nested_contrast_fit <- limma::contrasts.fit(nested_fit, nested_contrasts)
+nested_contrast_fit <- limma::eBayes(nested_contrast_fit)
+limma::decideTests(nested_contrast_fit) |> summary()
+# A single gene showes evidence of responding differently,
+#  - being lower in response to higher temperature in family B, relative to family A.
+B_Temp_interaction <- limma::topTable(nested_contrast_fit, p.value=alpha, coef="B.28")
+# LOC113734401  ER tubulae formation factor (RHD3/RL) (original description: PREDICTED: Coffea arabica protein ROOT HAIR DEFECTIVE 3-like
+# Drop this gene
+dge_list <- dge_list[!rownames(dge_list) %in% rownames(B_Temp_interaction),]
+
+nrow(dge_list)
+# Total 35735 genes to consider with the additive model to estimate temperature, variety
+# (and then heterozygosity or family) effects.
+
+voom_object <- limma::voom(dge_list, additive_design)
+additive_fit <- limma::lmFit(voom_object, additive_design)
+additive_fit <- limma::treat(additive_fit, lfc=lfc)
+limma::decideTests(additive_fit) |> summary()
+
+# report the temperature effect
+temperature_result <- limma::topTreat(additive_fit, number=Inf, coef="Temperature28") |>
 	tibble::rownames_to_column("GeneID")
-dir.create(file.path(pathing$base_path, "domestication"), showWarnings = F)
-write.table(domestication_result, file = file.path(pathing$base_path, 'domestication', 'Pure - Wild.tsv'), sep="\t", row.names = F)
-limma::decideTests(domestication_fit) |> summary()
+write.table(temperature_result, file = file.path(pathing$base_path, 'temperature', 'additive.tsv'), sep="\t", row.names = F)
+
+# Now consider differences between heterozygosity classes,
+family_member <- function(heterozygosity_class) {
+  sample_details$s2c |> dplyr::filter(heterozygosity == heterozygosity_class) |>
+	dplyr::pull(variety) |>
+	unique() |>
+	make.names()
+}
+heterozygosity_contrast_string <- function(pair) {
+  paste0(
+	"(",
+	paste0(paste0("(", family_member(pair[1]), " - ",  family_member(pair[2]), ")"), collapse= ' + '),
+	')/',
+	length(families)
+  )
+}
+
+# Just consider pure vs wild outside of family, this is relevant to domestication impacts.
+# The hybrid class is expected to be mostly defined by its parents so should be assessed within family.
+het_contrast_levels <- list(c("Pure", "Wild"))
+het_contrast_strings <- lapply(het_contrast_levels, heterozygosity_contrast_string)
+names(het_contrast_strings) <- lapply(het_contrast_levels,paste0, collapse=" - ")
+het_contrasts <- do.call(makeContrasts, c(het_contrast_strings, list(levels=colnames(additive_design))))
+heterozygosity_fit <- limma::treat(limma::contrasts.fit(additive_fit, het_contrasts), lfc=lfc)
+limma::decideTests(heterozygosity_fit) |> summary()
+
+dir.create(file.path(pathing$base_path, 'heterozygosity'), showWarnings = F)
+heterozygosity_result <- function(het_levels) {
+  result <- limma::topTreat(heterozygosity_fit, number=Inf, coef=paste0(het_levels, collapse = ' - ')) |>
+	tibble::rownames_to_column("GeneID")
+  write.table(result, file = file.path(pathing$base_path, 'heterozygosity', paste0(paste0(het_levels, collapse=' - '), '.tsv')), sep="\t", row.names = F)
+}
+lapply(het_contrast_levels, heterozygosity_result)
+
+# Hybrids should also be considered within family in the context of heterosis.
+variety_from_fam_het <- function(family_name, heterozygosity_class) {
+  p <- sample_details$s2c |>
+	dplyr::filter(family == family_name, heterozygosity == heterozygosity_class) |>
+	dplyr::pull(variety) |>
+	unique() |>
+	make.names()
+}
+contrast_heterozygosity_family_string <- function(family_name, het1, het2) {
+  var1 <- variety_from_fam_het(family_name, het1)
+  var2 <- variety_from_fam_het(family_name, het2)
+  paste0(var1, ' - ', var2)
+}
 
 # Contrasts for heterosis
 contrast_heterosis_strings <- list(
-  "Family A: Hybrid - Wild" = paste(contrast_heterozygosity_string("A", "Hybrid", "Wild"), collapse=' + '),
-  "Family B: Hybrid - Wild" = paste(contrast_heterozygosity_string("B", "Hybrid", "Wild"), collapse=' + '),
-  "Family C: Hybrid - Wild" = paste(contrast_heterozygosity_string("C", "Hybrid", "Wild"), collapse=' + '),
-  "Family A: Hybrid - Pure" = paste(contrast_heterozygosity_string("A", "Hybrid", "Pure"), collapse=' + '),
-  "Family B: Hybrid - Pure" = paste(contrast_heterozygosity_string("B", "Hybrid", "Pure"), collapse=' + '),
-  "Family C: Hybrid - Pure" = paste(contrast_heterozygosity_string("C", "Hybrid", "Pure"), collapse=' + ')
+  "Family A: Hybrid - Wild" = paste(contrast_heterozygosity_family_string("A", "Hybrid", "Wild"), collapse=' + '),
+  "Family B: Hybrid - Wild" = paste(contrast_heterozygosity_family_string("B", "Hybrid", "Wild"), collapse=' + '),
+  "Family C: Hybrid - Wild" = paste(contrast_heterozygosity_family_string("C", "Hybrid", "Wild"), collapse=' + '),
+  "Family A: Hybrid - Pure" = paste(contrast_heterozygosity_family_string("A", "Hybrid", "Pure"), collapse=' + '),
+  "Family B: Hybrid - Pure" = paste(contrast_heterozygosity_family_string("B", "Hybrid", "Pure"), collapse=' + '),
+  "Family C: Hybrid - Pure" = paste(contrast_heterozygosity_family_string("C", "Hybrid", "Pure"), collapse=' + ')
 )
-contrast_heterosis <- do.call(makeContrasts, c(contrast_heterosis_strings, list(levels=make.names(colnames(design)))))
-heterosis_fit <- limma::treat(limma::contrasts.fit(fit, contrast_heterosis), lfc=lfc)
+
+contrast_heterosis <- do.call(makeContrasts, c(contrast_heterosis_strings, list(levels=make.names(colnames(additive_design)))))
+heterosis_fit <- limma::treat(limma::contrasts.fit(additive_fit, contrast_heterosis), lfc=lfc)
+
 dir.create(file.path(pathing$base_path, 'heterosis'), showWarnings = F)
 heterosis_result <- function(family_name) {
-  dir.create(file.path(pathing$base_path, 'heterosis', family_name), showWarnings = F)
-  wild_result <- limma::topTreat(heterosis_fit, p.value=alpha, number=Inf, coef=paste0("Family ", family_name,": Hybrid - Wild")) |>
-	tibble::rownames_to_column("GeneID")
-  write.table(wild_result, file = file.path(pathing$base_path, 'heterosis', family_name, 'Hybrid - Wild.tsv'), sep="\t", row.names = F)
-  pure_result <- limma::topTreat(heterosis_fit, p.value=alpha, number=Inf, coef=paste0("Family ", family_name,": Hybrid - Pure")) |>
-	tibble::rownames_to_column("GeneID")
-  write.table(pure_result, file = file.path(pathing$base_path, 'heterosis', family_name, 'Hybrid - Inbred.tsv'), sep="\t", row.names = F)
-  wild_result <- wild_result |> dplyr::select(GeneID, logFC) |>
-	dplyr::rename("Wild" = logFC)
-  pure_result <- pure_result |> dplyr::select(GeneID, logFC) |>
-	dplyr::rename("Inbred" = logFC)
-  dplyr::inner_join(wild_result, pure_result, by="GeneID") |>
-	dplyr::filter(sign(Wild)==sign(Inbred))
+  contrasts <- names(contrast_heterosis_strings[grepl(paste0("Family ", family_name), names(contrast_heterosis_strings))])
+  result <- limma::decideTests(heterosis_fit[,contrasts], method='global', p.value=alpha) |>
+	as.data.frame()
+  heterotic <- result |>
+	dplyr::mutate(
+	  heterosis = ifelse(rowSums(result) == 2, "over", ifelse(rowSums(result) == -2, "under", NA)),
+	  family=family_name
+	) |>
+	tibble::rownames_to_column('GeneID') |>
+	dplyr::filter(!is.na(heterosis)) |>
+	dplyr::select(GeneID, family, heterosis)
 }
-family_A_heterotic <- heterosis_result("A")
-family_B_heterotic <- heterosis_result("B")
-family_C_heterotic <- heterosis_result("C")
-
-AB_heterotic <- dplyr::inner_join(family_A_heterotic, family_B_heterotic, by="GeneID", suffix=c(".A",".B"))
-AC_heterotic <- dplyr::inner_join(family_A_heterotic, family_C_heterotic, by="GeneID", suffix=c(".A",".C"))
-BC_heterotic <- dplyr::inner_join(family_B_heterotic, family_C_heterotic, by="GeneID", suffix=c(".B",".C"))
-# Families A and B have 8 heterotic genes in common.
-write.table(AB_heterotic, file = file.path(pathing$base_path, 'heterosis', 'heterotic_family_A_and_B.tsv'), sep="\t", row.names = F)
-
-# Compare temperature responses across heterozygosity classes
-group_members_temperature <- function(heterozygosity_class, temperature_level) {
-  sample_details$s2c |> dplyr::filter(heterozygosity == heterozygosity_class, temperature == temperature_level) |>
-	dplyr::pull(group) |>
-	unique()
-}
-heterozygosity_temperature_contrast_string <- function(pair) {
-  het_class1 <- pair[1]
-  het_class_1_28 <- group_members_temperature(het_class1, '28°C')
-  het_class_1_23 <- group_members_temperature(het_class1, '23°C')
-  het_class_1_contrast_string <- paste0("(", het_class_1_28, " - ", het_class_1_23, ")", collapse = ' + ')
-  het_class2 <- pair[2]
-  het_class_2_28 <- group_members_temperature(het_class2, '28°C')
-  het_class_2_23 <- group_members_temperature(het_class2, '23°C')
-  het_class_2_contrast_string <- paste0("(", het_class_2_28, " - ", het_class_2_23, ")", collapse = ' + ')
-  paste0("(", het_class_1_contrast_string, ") - (", het_class_2_contrast_string, ")")
-}
-het_contrast_levels <- list(c("Pure", "Wild"), c("Wild", "Hybrid"), c("Pure", "Hybrid"))
-het_temperature_contrast_strings <- lapply(het_contrast_levels, heterozygosity_temperature_contrast_string)
-het_temperature_contrasts <- do.call(makeContrasts, c(het_temperature_contrast_strings, list(levels=colnames(design))))
-colnames(het_temperature_contrasts) <- lapply(het_contrast_levels, paste0, collapse=' - ' )
-
-heterozygosity_temperature_fit <- limma::treat(limma::contrasts.fit(fit, het_temperature_contrasts), lfc=lfc)
-dir.create(file.path(pathing$base_path, 'heterozygosity_temperature'), showWarnings = F)
-heterozygosity_temperature_result <- function(het_levels) {
-  result <- limma::topTreat(heterozygosity_temperature_fit, p.value=alpha, number=Inf, coef=paste0(het_levels, collapse = ' - ')) |>
-	tibble::rownames_to_column("GeneID")
-  write.table(result, file = file.path(pathing$base_path, 'heterozygosity_temperature', paste0(paste0(het_levels, collapse=' - '), '.tsv')), sep="\t", row.names = F)
-}
-lapply(het_contrast_levels, heterozygosity_temperature_result)
-limma::decideTests(heterozygosity_temperature_fit) |> summary()
+heterotic_genes <- dplyr::bind_rows(lapply(families, heterosis_result))
+across_families_heterotic <- names(table(heterotic_genes$GeneID)[table(heterotic_genes$GeneID) >1])
+dplyr::filter(heterotic_genes, GeneID %in% across_families_heterotic) |>
+  dplyr::arrange(GeneID)
+# two genes found in families A and B
+# LOC113697265 is underdominant, uncharacterized annotation.
+# LOC113708107 is overdominant, uncharacterized annotation.
+write.table(heterotic_genes, file = file.path(pathing$base_path, 'heterosis', 'heterotic_genes.tsv'), sep="\t", row.names = F)
 
 sink(NULL, type="message")
 sink(NULL, type="output")
