@@ -178,8 +178,8 @@ var_sum_voom_object <- limma::voom(dge_list, var_sum_design)
 var_sum_fit <- limma::lmFit(var_sum_voom_object, var_sum_design)
 var_sum_fit <- limma::eBayes(var_sum_fit)
 temperature_effect_var_sum <- limma::topTable(var_sum_fit, coef="temperature28.C", p.value = alpha, number=Inf)
-nrow(temperature_effect_var_sum)  # 5642 genes with a main effect of temperature, even considering interactions.
-# Genes that have significant interactions but still have a main effect
+nrow(temperature_effect_var_sum) # 5642 genes with a main effect of temperature, even considering interactions.
+# Genes that have significant interactions but still have a significant main effect
 length(intersect(rownames(interacting), rownames(temperature_effect_var_sum)))  # 75 genes
 
 # So for modeling a fixed effect of temperature we should consider:
@@ -188,15 +188,16 @@ length(intersect(rownames(interacting), rownames(temperature_effect_var_sum)))  
 to_remove <- rownames(interacting)[!rownames(interacting) %in% rownames(temperature_effect_var_sum)]
 length(to_remove)  #175 genes
 
-# Remove genes that variety interacts with temperature and there is no significant main effect of temperature.
 nrow(dge_list) # 35901
+# Remove genes where temperature effect varies across variety and there is no main effect of temperature.
 dge_list <- dge_list[!rownames(dge_list) %in% to_remove,]
 nrow(dge_list) # 35726
 
 # Build a new fit for the additive design
 additive_design <- model.matrix(~0 + variety + temperature, sample_details$s2c)
 colnames(additive_design) <- make.names(c(varieties, 'Temperature28'))
-additive_fit <- limma::lmFit(voom_object, additive_design)
+additive_voom_object <- limma::voom(dge_list, additive_design)
+additive_fit <- limma::lmFit(additive_voom_object, additive_design)
 additive_fit <- limma::eBayes(additive_fit)
 limma::decideTests(additive_fit) |> summary()
 
@@ -220,6 +221,7 @@ nested_contrast_fit <- limma::contrasts.fit(nested_fit, nested_contrasts)
 nested_contrast_fit <- limma::eBayes(nested_contrast_fit)
 limma::decideTests(nested_contrast_fit) |> summary()
 # Not able to detect any genes with heterozygosity specific temperature responses.
+# A single gene
 
 # Test the same for family
 nested_design <- cbind(
@@ -337,6 +339,7 @@ heterotic_genes <- dplyr::bind_rows(lapply(families, heterosis_result))
 across_families_heterotic <- names(table(heterotic_genes$GeneID)[table(heterotic_genes$GeneID) >1])
 dplyr::filter(heterotic_genes, GeneID %in% across_families_heterotic) |>
   dplyr::arrange(GeneID)
+
 # two genes found in families A and B
 # LOC113697265 is underdominant, uncharacterized annotation.
 # LOC113708107 is overdominant, uncharacterized annotation.

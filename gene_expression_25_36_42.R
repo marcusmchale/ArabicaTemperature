@@ -132,27 +132,68 @@ write.table(
 )
 
 # prepare contrasts to assess
-model <- ~ group
+model <- ~ 0 + group
 design <- model.matrix(model, sample_details$s2c)
-colnames(design)[1] <- "Intercept"
 
 voom_object <- limma::voom(dge_list, design)
 fit <- limma::lmFit(voom_object, design)
 fit <- limma::eBayes(fit)
-
 group_fit <- limma::treat(fit, lfc=lfc)
-limma::decideTests(group_fit) |> summary()
+
+group_contrast_string <- function(group) {
+  paste0("group",group, ' - ', "group0.3.25")
+}
+groups <- levels(sample_details$s2c$group)
+treatment_groups <- groups[groups != "0.3.25"]
+contrast_each_group <- paste0(unname(sapply(treatment_groups, group_contrast_string)))
+names(contrast_each_group) <- treatment_groups
+
+contrast_each_group <- do.call(makeContrasts, c(contrast_each_group, list(levels=colnames(design))))
+contrast_group_fit <- limma::treat(limma::contrasts.fit(fit, contrast_each_group), lfc=lfc)
+limma::decideTests(contrast_group_fit) |> summary()
+#
+#       1.3.36 1.6.36 2.3.36 3.3.36 7.3.36 10.3.36 1.3.42 1.6.42 2.3.42 3.3.42 7.3.42 10.3.42
+#Down     1741   2810   1450   1109    709     244   4612   6004   3539   4857   4431    3850
+#NotSig  30937  29435  31562  31973  32546   33223  25111  22466  27221  25217  25887   26819
+#Up        910   1343    576    506    333     121   3865   5118   2828   3514   3270    2919
 
 dir.create(file.path(pathing$base_path, 'group'), showWarnings = FALSE)
 group_result <- function(group) {
-  result <- limma::topTreat(group_fit, p.value=alpha, number=Inf, coef=group) |>
+  result <- limma::topTreat(contrast_group_fit, number=Inf, coef=group) |>
 	tibble::rownames_to_column("GeneID")
   write.table(result, file = file.path(pathing$base_path, 'group', paste0(group,'.tsv')), sep="\t", row.names = F)
 }
-groups <- paste0("group", levels(sample_details$s2c$group))
-treatment_groups <- groups[groups != "group0.3.25"]
 lapply(treatment_groups, group_result)
 
+# write fold changes for clustering analysis
+# exclude H6 due to the expected differences associated with circadian clock that are not temperature specific
+deg.3.36 <- limma::decideTests(contrast_group_fit) |>
+  as.data.frame() |>
+  dplyr::select(dplyr::matches("3.36")) |>
+  dplyr::filter_all(dplyr::any_vars(. != 0)) |>
+  rownames()
+length(deg.3.36)
+deg.3.42 <- limma::decideTests(contrast_group_fit) |>
+  as.data.frame() |>
+  dplyr::select(dplyr::matches("3.42")) |>
+  dplyr::filter_all(dplyr::any_vars(. != 0)) |>
+  rownames()
+length(deg.3.42)
+
+logFC_36 <- contrast_group_fit$coefficients[deg.3.36,] |>
+  as.data.frame() |>
+  dplyr::select(dplyr::matches("3.36")) |>
+  tibble::rownames_to_column("GeneID")
+colnames(logFC_36) <- c("GeneID", "1", "2", "3", "7", "10")
+write.table(logFC_36, file = file.path(pathing$base_path, 'group', "36°C.tsv"), sep="\t", row.names=F)
+logFC_42 <- contrast_group_fit$coefficients[deg.3.42,] |>
+  as.data.frame() |>
+  dplyr::select(dplyr::matches("3.42")) |>
+  tibble::rownames_to_column("GeneID")
+colnames(logFC_42) <- c("GeneID", "1", "2", "3", "7", "10")
+write.table(logFC_42, file = file.path(pathing$base_path, 'group', "42°C.tsv"), sep="\t", row.names=F)
+
+# Compare within each time the differences between treatments
 temperature_contrast_string <- function(day_hour) {
   groups <- sample_details$s2c |>
 	dplyr::arrange(temperature) |>
@@ -170,64 +211,18 @@ contrast_temperature_each_time <- do.call(makeContrasts, c(contrast_temperature_
 temperature_each_time_fit <- limma::treat(limma::contrasts.fit(fit, contrast_temperature_each_time), lfc=lfc)
 limma::decideTests(temperature_each_time_fit) |> summary()
 # note many more differences at day.hour 1.6 than other timepoints
+# caution in the interpretation due to interaction between circadian clock genes and temperature
+#         1.3   1.6   2.3   3.3   7.3  10.3
+#Down    1015  2722   104   506  1613   701
+#NotSig 31031 27396 33273 32753 30852 32455
+#Up      1542  3470   211   329  1123   432
 dir.create(file.path(pathing$base_path, 'temperature_each_time'), showWarnings = FALSE)
 temperature_each_time_result <- function(day_hour) {
-  result <- limma::topTreat(temperature_each_time_fit, p.value=alpha, number=Inf, coef=day_hour) |>
+  result <- limma::topTreat(temperature_each_time_fit, number=Inf, coef=day_hour) |>
 	tibble::rownames_to_column("GeneID")
   write.table(result, file = file.path(pathing$base_path, 'temperature_each_time', paste0(day_hour,'.tsv')), sep="\t", row.names = F)
 }
 lapply(paired_times, temperature_each_time_result)
-
-# Summarise the treatment differences by estimating the average difference across all paired times
-# Remove the single H6 measurement to avoid confounding effects of circadian clock
-# temperature affects clock genes and so interactions with time of day may be expected
-treatment_times <- paired_times[paired_times != '1.6']
-contrast_treatments_strings <- paste0(unname(sapply(treatment_times, temperature_contrast_string)))
-names(contrast_treatments_strings) <- treatment_times
-contrast_treatment_times <- do.call(makeContrasts, c(contrast_treatments_strings, list(levels=colnames(design))))
-colnames(contrast_treatment_times) <- treatment_times
-contrast_all_treatments_string <- paste0("(", paste0("(", contrast_treatments_strings, ")", collapse=' + '), ") / ", length(contrast_treatments_strings))
-contrast_treatment <- do.call(makeContrasts, c(contrast_all_treatments_string, list(levels=colnames(design))))
-colnames(contrast_treatment) <- "Temperature"
-
-# Describe the typical impact across days
-day_hour_string <- function(day_hour) {
-    groups <- sample_details$s2c |>
-	dplyr::arrange(temperature) |>
-	dplyr::filter(day.hour == day_hour) |>
-	dplyr::pull(group) |>
-	unique()
-  paste0("(group",groups[1], ' + ', "group",groups[2],")/2 - Intercept")
-}
-day_contrast_strings <- paste0(unname(sapply(treatment_times, day_hour_string)))
-day_contrasts <- do.call(makeContrasts, c(day_contrast_strings, list(levels=colnames(design))))
-colnames(day_contrasts) <- treatment_times
-
-# and where responses differ from the typical temperatures+time response
-day_hour_interaction_string <- function(day_hour) {
-  contrast_treatment_string <- contrast_treatments_strings[names(contrast_treatments_strings) == day_hour]
-  other_treatment_contrasts <- contrast_treatments_strings[names(contrast_treatments_strings) != day_hour]
-  other_treatment_contrast_strings <- paste0("(", other_treatment_contrasts , ")", collapse=' + ')
-  interaction_string <- paste0("(", contrast_treatment_string, ") - (", other_treatment_contrast_strings, ")/", length(other_treatment_contrasts))
-}
-interaction_contrast_strings <- paste0(unname(sapply(treatment_times, day_hour_interaction_string)))
-interaction_contrasts <- do.call(makeContrasts, c(interaction_contrast_strings, list(levels=colnames(design))))
-colnames(interaction_contrasts) <- paste0("Temperature:",treatment_times)
-
-treatment_interaction_contrasts <- cbind(contrast_treatment, day_contrasts, interaction_contrasts)
-treatment_interaction_fit <- limma::treat(limma::contrasts.fit(fit, treatment_interaction_contrasts), lfc=lfc)
-limma::decideTests(treatment_interaction_fit) |> summary()
-
-dir.create(file.path(pathing$base_path, 'temperature_and_time'))
-temperature_result <- function(coef) {
-  result <- limma::topTreat(treatment_interaction_fit, p.value=alpha, number=Inf, coef=coef) |>
-	tibble::rownames_to_column("GeneID")
-  write.table(result, file = file.path(pathing$base_path, 'temperature_and_time', paste0(coef,'.tsv')), sep="\t", row.names = F)
-}
-lapply(colnames(treatment_interaction_contrasts), temperature_result)
-any_interaction <- limma::topTreat(treatment_interaction_fit, p.value=alpha, number=Inf, coef=colnames(interaction_contrasts)) |>
-	tibble::rownames_to_column("GeneID")
-write.table(any_interaction, file = file.path(pathing$base_path, 'temperature_and_time','any_interaction.tsv'), sep="\t", row.names = F)
 
 sink(NULL, type="message")
 sink(NULL, type="output")
