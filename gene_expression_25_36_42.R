@@ -15,7 +15,7 @@ pathing <- Pathing$
 
 outputfile <- file(file.path(pathing$base_path, 'output.txt'))
 msgfile <- file(file.path(pathing$base_path, 'msg.txt'), open='a')
-sink(file=outputfile, type='output', append=TRUE, split=TRUE)
+sink(file=outputfile, type='output', append=TRUE, split=TRUE)		
 sink(file=msgfile, type="message")
 timestamp()
 sessionInfo()
