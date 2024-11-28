@@ -166,32 +166,29 @@ group_result <- function(group) {
 lapply(treatment_groups, group_result)
 
 # write fold changes for clustering analysis
-# exclude H6 due to the expected differences associated with circadian clock that are not temperature specific
-deg.3.36 <- limma::decideTests(contrast_group_fit) |>
+deg <- limma::decideTests(contrast_group_fit) |>
   as.data.frame() |>
-  dplyr::select(dplyr::matches("3.36")) |>
   dplyr::filter_all(dplyr::any_vars(. != 0)) |>
   rownames()
-length(deg.3.36)
-deg.3.42 <- limma::decideTests(contrast_group_fit) |>
-  as.data.frame() |>
-  dplyr::select(dplyr::matches("3.42")) |>
-  dplyr::filter_all(dplyr::any_vars(. != 0)) |>
-  rownames()
-length(deg.3.42)
+length(deg)
 
-logFC_36 <- contrast_group_fit$coefficients[deg.3.36,] |>
+logFC <- contrast_group_fit$coefficients[deg,] |>
   as.data.frame() |>
-  dplyr::select(dplyr::matches("3.36")) |>
   tibble::rownames_to_column("GeneID")
-colnames(logFC_36) <- c("GeneID", "1", "2", "3", "7", "10")
+
+logFC_36 <- logFC |>
+  as.data.frame() |>
+  dplyr::select(c("GeneID", dplyr::matches("36")))
+colnames(logFC_36) <- c("GeneID", "1.3", "1.6", "2.3", "3.3", "7.3", "10.3")
+
+logFC_42 <- logFC |>
+  as.data.frame() |>
+  dplyr::select(c("GeneID", dplyr::matches("42")))
+colnames(logFC_42) <- c("GeneID", "1.3", "1.6", "2.3", "3.3", "7.3", "10.3")
+
 write.table(logFC_36, file = file.path(pathing$base_path, 'group', "36°C.tsv"), sep="\t", row.names=F)
-logFC_42 <- contrast_group_fit$coefficients[deg.3.42,] |>
-  as.data.frame() |>
-  dplyr::select(dplyr::matches("3.42")) |>
-  tibble::rownames_to_column("GeneID")
-colnames(logFC_42) <- c("GeneID", "1", "2", "3", "7", "10")
 write.table(logFC_42, file = file.path(pathing$base_path, 'group', "42°C.tsv"), sep="\t", row.names=F)
+
 
 # Compare within each time the differences between treatments
 temperature_contrast_string <- function(day_hour) {
