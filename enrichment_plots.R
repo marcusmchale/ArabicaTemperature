@@ -3,11 +3,7 @@
 # Created by: marcus
 # Created on: 27/11/2024
 
-library(Transcriptomics)
-
-# Load the data
-pathing <- Pathing$
-  new('output', extra_path="")
+base_path <- file.path("output")
 
 read_bins <- function(path) {
   read.table(
@@ -19,27 +15,27 @@ read_bins <- function(path) {
 }
 
 enrichment_results <- list(
-  "Pure - Wild" = read_bins(file.path(pathing$base_path, "gene_expression_23_28", "heterozygosity", "Pure - Wild_bins.tsv")),
-  "28°C - 23°C" = read_bins(file.path(pathing$base_path, "gene_expression_23_28", "temperature", "additive_bins.tsv")),
-  "36°C - 25°C, Day 1" = read_bins(file.path(pathing$base_path, "gene_expression_25_36_42", "group", "1.3.36_bins.tsv")),
-  "36°C - 25°C, Day 2" = read_bins(file.path(pathing$base_path, "gene_expression_25_36_42", "group", "2.3.36_bins.tsv")),
-  "36°C - 25°C, Day 3" = read_bins(file.path(pathing$base_path, "gene_expression_25_36_42", "group", "3.3.36_bins.tsv")),
-  "36°C - 25°C, Day 7" = read_bins(file.path(pathing$base_path, "gene_expression_25_36_42", "group", "7.3.36_bins.tsv")),
-  "36°C - 25°C, Day 10" = read_bins(file.path(pathing$base_path, "gene_expression_25_36_42", "group", "10.3.36_bins.tsv")),
-  "42°C - 25°C, Day 1" = read_bins(file.path(pathing$base_path, "gene_expression_25_36_42", "group", "1.3.42_bins.tsv")),
-  "42°C - 25°C, Day 2" = read_bins(file.path(pathing$base_path, "gene_expression_25_36_42", "group", "2.3.42_bins.tsv")),
-  "42°C - 25°C, Day 3" = read_bins(file.path(pathing$base_path, "gene_expression_25_36_42", "group", "3.3.42_bins.tsv")),
-  "42°C - 25°C, Day 7" = read_bins(file.path(pathing$base_path, "gene_expression_25_36_42", "group", "7.3.42_bins.tsv")),
-  "42°C - 25°C, Day 10" = read_bins(file.path(pathing$base_path, "gene_expression_25_36_42", "group", "10.3.42_bins.tsv")),
-  "42°C - 36°C, Day 1 ZT 3" = read_bins(file.path(pathing$base_path, "gene_expression_25_36_42", "temperature_each_time", "1.3_bins.tsv")),
-  "42°C - 36°C, Day 1 ZT 6" = read_bins(file.path(pathing$base_path, "gene_expression_25_36_42", "temperature_each_time", "1.6_bins.tsv")),
-  "42°C - 36°C, Day 2 ZT 3" = read_bins(file.path(pathing$base_path, "gene_expression_25_36_42", "temperature_each_time", "2.3_bins.tsv")),
-  "42°C - 36°C, Day 3 ZT 3" = read_bins(file.path(pathing$base_path, "gene_expression_25_36_42", "temperature_each_time", "3.3_bins.tsv")),
-  "42°C - 36°C, Day 7 ZT 3" = read_bins(file.path(pathing$base_path, "gene_expression_25_36_42", "temperature_each_time", "7.3_bins.tsv")),
-  "42°C - 36°C, Day 10 ZT 3" = read_bins(file.path(pathing$base_path, "gene_expression_25_36_42", "temperature_each_time", "10.3_bins.tsv")),
-  "Cluster C0" = read_bins(file.path(pathing$base_path, "gene_expression_25_36_42", "clust_output", "c0_bins.tsv")),
-  "Cluster C1" = read_bins(file.path(pathing$base_path, "gene_expression_25_36_42", "clust_output", "c1_bins.tsv")),
-  "Cluster C2" = read_bins(file.path(pathing$base_path, "gene_expression_25_36_42", "clust_output", "c2_bins.tsv"))
+  "Pure - Wild" = read_bins(file.path(base_path, "gene_expression_23_28", "domestication", "Pure - Wild_bins.tsv")),
+  "28°C - 23°C" = read_bins(file.path(base_path, "gene_expression_23_28", "temperature", "main_effect_All_28-23_bins.tsv")),
+  "36°C - 25°C, Day 1" = read_bins(file.path(base_path, "gene_expression_25_36_42", "treat-control", "1.3.36_bins.tsv")),
+  "36°C - 25°C, Day 2" = read_bins(file.path(base_path, "gene_expression_25_36_42", "treat-control", "2.3.36_bins.tsv")),
+  "36°C - 25°C, Day 3" = read_bins(file.path(base_path, "gene_expression_25_36_42", "treat-control", "3.3.36_bins.tsv")),
+  "36°C - 25°C, Day 7" = read_bins(file.path(base_path, "gene_expression_25_36_42", "treat-control", "7.3.36_bins.tsv")),
+  "36°C - 25°C, Day 10" = read_bins(file.path(base_path, "gene_expression_25_36_42", "treat-control", "10.3.36_bins.tsv")),
+  "42°C - 25°C, Day 1" = read_bins(file.path(base_path, "gene_expression_25_36_42", "treat-control", "1.3.42_bins.tsv")),
+  "42°C - 25°C, Day 2" = read_bins(file.path(base_path, "gene_expression_25_36_42", "treat-control", "2.3.42_bins.tsv")),
+  "42°C - 25°C, Day 3" = read_bins(file.path(base_path, "gene_expression_25_36_42", "treat-control", "3.3.42_bins.tsv")),
+  "42°C - 25°C, Day 7" = read_bins(file.path(base_path, "gene_expression_25_36_42", "treat-control", "7.3.42_bins.tsv")),
+  "42°C - 25°C, Day 10" = read_bins(file.path(base_path, "gene_expression_25_36_42", "treat-control", "10.3.42_bins.tsv")),
+  "42°C - 36°C, Day 1 ZT 3" = read_bins(file.path(base_path, "gene_expression_25_36_42", "42-36", "1.3_bins.tsv")),
+  "42°C - 36°C, Day 1 ZT 6" = read_bins(file.path(base_path, "gene_expression_25_36_42", "42-36", "1.6_bins.tsv")),
+  "42°C - 36°C, Day 2 ZT 3" = read_bins(file.path(base_path, "gene_expression_25_36_42", "42-36", "2.3_bins.tsv")),
+  "42°C - 36°C, Day 3 ZT 3" = read_bins(file.path(base_path, "gene_expression_25_36_42", "42-36", "3.3_bins.tsv")),
+  "42°C - 36°C, Day 7 ZT 3" = read_bins(file.path(base_path, "gene_expression_25_36_42", "42-36", "7.3_bins.tsv")),
+  "42°C - 36°C, Day 10 ZT 3" = read_bins(file.path(base_path, "gene_expression_25_36_42", "42-36", "10.3_bins.tsv")),
+  "Cluster C0" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output", "c0_bins.tsv")),
+  "Cluster C1" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output", "c1_bins.tsv")),
+  "Cluster C2" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output", "c2_bins.tsv"))
 ) |>
   dplyr::bind_rows(.id = "contrast")
 
@@ -300,10 +296,10 @@ for (n in seq_along(plot_groups)) {
 	#  p_build$data[[2]]$y <- mapped_positions_cluster$y.y
 	#}
 	height <- ((dim(d)[1]/length(contrast_names))*0.15)+length(unique(d$contrast)) * 0.3 + 2
-	dir.create(file.path(pathing$base_path,"enrichment_plots", directory), showWarnings = FALSE, recursive = T)
+	dir.create(file.path(base_path,"enrichment_plots", directory), showWarnings = FALSE, recursive = T)
 	ggplot2::ggsave(
 		file=file.path(
-		  pathing$base_path,
+		  base_path,
 		  "enrichment_plots",
 		  directory,
 		  paste0(filename,".png")
@@ -315,15 +311,15 @@ for (n in seq_along(plot_groups)) {
 	  )
   }
   # just enriched top-level bins
-  top_level_enriched <- dplyr::filter(enrichment, !grepl(".",bin_code, fixed=T)) %>%
+  top_level_enriched <- dplyr::filter(enrichment, !grepl(".",bin_code, fixed=T)) |>
 	droplevels(except=c("bias_direction", "contrast_fill"))
   plot_bins(top_level_enriched, group_name, "_top_level_bins")
 
-  second_level_enriched <- dplyr::filter(enrichment, !lengths(regmatches(bin_code, gregexpr("\\.", bin_code))) > 1) %>%
+  second_level_enriched <- dplyr::filter(enrichment, !lengths(regmatches(bin_code, gregexpr("\\.", bin_code))) > 1) |>
   	droplevels(except=c("bias_direction", "contrast_fill"))
    plot_bins(second_level_enriched, group_name, "_second_level_bins")
 
-  d_all <- enrichment %>%
+  d_all <- enrichment |>
 		dplyr::filter(!is.na(contrast))
   plot_bins(d_all, group_name, "_all")
 
