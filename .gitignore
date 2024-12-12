@@ -2,3 +2,4 @@
 /data/
 /.*  # hidden files
 /venv/
+/figures/

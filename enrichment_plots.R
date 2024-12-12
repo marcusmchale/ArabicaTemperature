@@ -2,7 +2,7 @@
 # Objective : Analysis using limma
 # Created by: marcus
 # Created on: 27/11/2024
-
+source("helpers.R")
 base_path <- file.path("output")
 
 read_bins <- function(path) {
@@ -16,6 +16,8 @@ read_bins <- function(path) {
 
 enrichment_results <- list(
   "Pure - Wild" = read_bins(file.path(base_path, "gene_expression_23_28", "domestication", "Pure - Wild_bins.tsv")),
+  "Pure_23 - Wild_23" = read_bins(file.path(base_path, "gene_expression_23_28", "domestication", "Pure_23 - Wild_23_bins.tsv")),
+  "Pure_28 - Wild_28" = read_bins(file.path(base_path, "gene_expression_23_28", "domestication", "Pure_28 - Wild_28_bins.tsv")),
   "28°C - 23°C" = read_bins(file.path(base_path, "gene_expression_23_28", "temperature", "main_effect_All_28-23_bins.tsv")),
   "36°C - 25°C, Day 1" = read_bins(file.path(base_path, "gene_expression_25_36_42", "treat-control", "1.3.36_bins.tsv")),
   "36°C - 25°C, Day 2" = read_bins(file.path(base_path, "gene_expression_25_36_42", "treat-control", "2.3.36_bins.tsv")),
@@ -34,8 +36,7 @@ enrichment_results <- list(
   "42°C - 36°C, Day 7 ZT 3" = read_bins(file.path(base_path, "gene_expression_25_36_42", "42-36", "7.3_bins.tsv")),
   "42°C - 36°C, Day 10 ZT 3" = read_bins(file.path(base_path, "gene_expression_25_36_42", "42-36", "10.3_bins.tsv")),
   "Cluster C0" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output", "c0_bins.tsv")),
-  "Cluster C1" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output", "c1_bins.tsv")),
-  "Cluster C2" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output", "c2_bins.tsv"))
+  "Cluster C1" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output", "c1_bins.tsv"))
 ) |>
   dplyr::bind_rows(.id = "contrast")
 
@@ -50,7 +51,7 @@ enrichment_results <- enrichment_results |>
   )
 
 plot_groups <- list(
-  "Domestication" = "Pure - Wild",
+  "Domestication" = c("Pure - Wild", "Pure_23 - Wild_23", "Pure_28 - Wild_28"),
   "High Temperature" = c(
 	"28°C - 23°C",
 	"36°C - 25°C, Day 1", "36°C - 25°C, Day 2", "36°C - 25°C, Day 3", "36°C - 25°C, Day 7", "36°C - 25°C, Day 10",
@@ -66,8 +67,7 @@ plot_groups <- list(
   ),
   "Clusters" = c(
 	"Cluster C0",
-	"Cluster C1",
-	"Cluster C2"
+	"Cluster C1"
   )
 )
 
@@ -129,15 +129,12 @@ for (n in seq_along(plot_groups)) {
 	}
 	directory <- fs::path_sanitize(directory)
 	filename <- fs::path_sanitize(filename)
-	#https://colorbrewer2.org/#type=qualitative&scheme=Paired&n=12
-	#custom_colours <- c('#a6cee3','#1f78b4','#b2df8a','#33a02c','#fb9a99','#e31a1c','#fdbf6f','#ff7f00','#cab2d6','#6a3d9a','#ffff99','#b15928')
-	#custom_colours <- c("#1f78b4","#fdbf6f","#ff7f00", "#e31a1c","#fb9a99","#6a3d9a" ,"#cab2d6","#74add1","#abd9e9")
-	low_temp<-colorRampPalette(c("blue","white"))
-	high_temp<-colorRampPalette(c("red","white"))
-	custom_colours <- low_temp(6)
+	gradient_36<-colorRampPalette(c(colours_25_36_42[2], "white"))
+	gradient_42<-colorRampPalette(c(colours_25_36_42[3], "white"))
+	custom_colours <- RColorBrewer::brewer.pal(8, "Dark2")
 	if (group_name %in% c("High Temperature", "Heat Stress")) {
 	  if (group_name == "High Temperature") {
-	  	custom_colours <- c("green", low_temp(7)[1:5], high_temp(7)[1:5])
+	  	custom_colours <- c(colours_25_36_42[1], gradient_36(7)[1:5], gradient_42(7)[1:5])
 		p <- ggplot2::ggplot(
 		  d,
 		  ggplot2::aes(
@@ -151,7 +148,7 @@ for (n in seq_along(plot_groups)) {
 		  )
 	  	)
 	  } else if (group_name == "Heat Stress") {
-		custom_colours <- high_temp(8)[1:6]
+		custom_colours <- gradient_42(8)[1:6]
 		p <- ggplot2::ggplot(
 		  d,
 		  ggplot2::aes(
@@ -195,7 +192,7 @@ for (n in seq_along(plot_groups)) {
 		  )
 	} else if (group_name == "Clusters") {
 	    #https://colorbrewer2.org/#type=qualitative&scheme=Dark2&n=3
-		custom_colours <- c('#1b9e77','#d95f02','#7570b3')
+		custom_colours <- colours_clusters
 		p <- ggplot2::ggplot(
 		  d,
 		  ggplot2::aes(

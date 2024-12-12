@@ -41,7 +41,7 @@ plot_trait_boxplot <- function (trait) {
   p <- ggplot2::ggplot(photosynthesis_23_28, ggplot2::aes(x=temperature, y=.data[[trait]], colour=temperature)) +
 	ggplot2::geom_boxplot() +
 	ggplot2::scale_color_manual(
-	  values = rev(rainbow(2))
+	  values = colours_23_28
 	) +
 	ggplot2::ylab(parse(text=trait_units[[trait]])) +
 	ggplot2::ggtitle(trait_title[[trait]]) +
@@ -72,18 +72,13 @@ assess_models_trait <- function(trait) {
   dev.off()
 }
 assess_models_trait("A")
-# No evidence of interactions with variety
-# Significant effect only of temperature (both models)
-# Pairwise difference according to temperature only
+# Significant effect of temperature and variety, non-significant interaction.
 assess_models_trait("Ci")
-# No evidence of interactions with variety (variety effect also not significant)
-# Significant effect only of temperature (both models)
-# Pairwise difference according to temperature only
+# Significant effect only of temperature.
 assess_models_trait("ETR")
-# No evidence of interactions with variety (variety effect also not significant)
-# Significant effect of temperature (both models) and variety
-# Pairwise difference according to temperature only
-# plot temperature differences
+# Significant effect of temperature and variety, non-significant interaction.
+
+# plot temperature differences account for a fixed effect of variety for all traits.
 plot_temperature_trait <- function(trait) {
   additive_temperature_variety <- lm(as.formula(paste(trait, "~", "temperature + variety")), photosynthesis_23_28)
   marginal_temperature <- emmeans::emmeans(additive_temperature_variety, ~ temperature)
@@ -112,7 +107,7 @@ plot_temperature_trait <- function(trait) {
   	ggplot2::theme(legend.position='none') +
   	ggplot2::xlab(ggplot2::element_blank()) +
   	ggplot2::scale_color_manual(
-		values = rev(rainbow(2))
+		values = colours_23_28
   	) +
   	ggpubr::stat_pvalue_manual(temperature_bracket_data, label='label', inherit.aes = F)
 	ggplot2::ggsave(file.path(base_path, paste0(trait, "_temperature.png")), width=2, height=6, p)

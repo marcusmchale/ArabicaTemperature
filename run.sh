@@ -1,11 +1,11 @@
-#Rscript biomass.R
-#Rscript photosynthesis_23_28.R
-#Rscript photosynthesis_25_36_42.R
-#Rscript QC_23_28.R
-#Rscript QC_25_36_42.R
-#Rscript gene_expression_23_28.R
-#Rscript gene_expression_25_36_42.R
-#./bin_enrichment.sh
-#./clust.sh
+Rscript biomass.R
+Rscript photosynthesis_23_28.R
+Rscript photosynthesis_25_36_42.R
+Rscript QC_23_28.R
+Rscript QC_25_36_42.R
+Rscript gene_expression_23_28.R
+Rscript gene_expression_25_36_42.R
+./bin_enrichment.sh
+./clust.sh
 Rscript enrichment_plots.R
-#Rscript heatmaps.R
+Rscript heatmaps.R

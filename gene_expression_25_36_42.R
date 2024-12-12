@@ -12,7 +12,9 @@ timestamp()
 sessionInfo()
 
 alpha <- 0.05
-lfc <- log2(1.1) # https://doi.org/10.1093/bioinformatics/btp053
+#lfc <- log2(1.1) # https://doi.org/10.1093/bioinformatics/btp053
+lfc <- log2(1.2) # default
+#lfc <- log2(1) # non-zero
 makeContrasts <- limma::makeContrasts
 
 outliers <- scan(file.path(qc_path, 'outliers.txt'), what=character())
@@ -36,10 +38,18 @@ s2c <- s2c |>
   dplyr::filter(!sample %in% outliers)
 table(s2c$temperature, s2c$day.hour)
 
-#       0.3 1.3 1.6 2.3 3.3 7.3 10.3
-#  25°C   2   0   0   0   0   0    0
-#  36°C   0   3   3   3   3   2    3
-#  42°C   0   3   3   3   3   3    3
+reps <- s2c |>
+  dplyr::select(temperature, day.hour) |>
+  dplyr::count(temperature, day.hour) |>
+  tidyr::pivot_wider(names_from=temperature, values_from=n, values_fill=0)
+
+write.table(
+  reps,
+  file=file.path(base_path, 'bio_reps_included.tsv'),
+  row.names=F,
+  sep='\t'
+)
+
 t2g <- read.table(file.path('ref', 't2g.csv'), sep=',', header=F)
 
 files <- file.path('data/25_36_42_kallisto_100', s2c$sample, "abundance.h5")
@@ -67,21 +77,21 @@ dge_list <- dge_list[edgeR::filterByExpr(dge_list), ] |>
   edgeR::calcNormFactors()
 
 cpm <- as.data.frame(edgeR::cpm(dge_list$counts)) |>
-  dplyr::rename_with(function(x) stringr::str_sub(x, start=7, end=8)) |>
+  setNames(dge_list$samples$sample) |>
   tibble::rownames_to_column("GeneID")
 
 write.table(
   cpm,
-  file=file.path(base_path, paste0("cpm.txt")),
+  file=file.path(base_path, paste0("cpm.tsv")),
   sep="\t",
   row.names = F
 )
 
 # prepare contrasts to assess
+
 model <- ~ 0 + group
 design <- model.matrix(model, s2c)
-voom_object <- limma::voom(dge_list, design)
-fit <- limma::lmFit(voom_object, design)
+fit <- edgeR::voomLmFit(dge_list, design)
 fit <- limma::eBayes(fit)
 
 # Set up the desired contrasts

@@ -11,7 +11,7 @@ samples <- read.table("samples/samples_23_28.csv", header=T, sep=",", stringsAsF
   dplyr::select(variety, family, heterozygosity, maternal, paternal, pedigree) |>
   dplyr::distinct() |>
   dplyr::mutate(
-	heterozygosity = factor(heterozygosity, levels=c("Inbred", "Hybrid", "Wild")),
+	heterozygosity = factor(heterozygosity, levels=c("Pure", "Hybrid", "Wild")),
 	family = factor(family, levels=c("A","B","C")),
 	pedigree = factor(pedigree, levels=c("Maternal", "F1", "Paternal"))
   ) |>
@@ -28,26 +28,45 @@ biomass <- read.table("data/biomass.tsv", sep="\t", header=T)  |>
 	temperature= factor(temperature, levels=c("23°C", "28°C"))
   )
 
+#Temperature effects per variety
+nested_temperature_variety <- lm(biomass ~ 0 + variety + temperature + variety:temperature, biomass)
+car::Anova(nested_temperature_variety, type=2)
+
+individual_temperature_resonses <- summary(nested_temperature_variety)$coefficients |>
+  as.data.frame() |>
+  tibble::rownames_to_column("coef") |>
+  dplyr::filter(grepl('temperature', coef)) |>
+  dplyr::mutate(
+	variety=stringr::str_match(coef, 'variety([a-z|A-Z|0-9|\\s]+)')[,2],
+	p.value=`Pr(>|t|)`,
+	q.value=p.adjust(`Pr(>|t|)`, method='BH')
+  ) |>
+  dplyr::select(variety, p.value, q.value)
+# No evidence of an impact of temperature on each variety after FDR correction.
+
 # plot boxplot of biomass across varieties
 p <- ggplot2::ggplot(biomass, ggplot2::aes(x=temperature, y=biomass, colour=temperature)) +
   ggplot2::geom_boxplot() +
   #ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 90, vjust = 0.5, hjust=1)) +
   ggplot2::scale_color_manual(
-	values = rev(rainbow(2))
+	values = colours_23_28
   ) +
   ggplot2::facet_wrap(~variety, ) +
   ggplot2::xlab("") +
-  ggplot2::theme(legend.position = 'none')
+  ggplot2::ylab(parse(text=bquote("g.DW^-1"))) +
+  ggplot2::theme(legend.position = 'none') +
+  ggplot2::ggtitle("Biomass")
   #ggplot2::scale_x_discrete(breaks = NULL)
 ggplot2::ggsave(file.path(base_path, "biomass_boxplot.png"), width=4, height=6, p)
 
-#Temperature effects per variety
+# Consider a two factor model
 full_temperature_variety <- lm(biomass ~ temperature * variety, biomass)
 car::Anova(full_temperature_variety, type=2)
 # no significant interactions
 
 additive_temperature_variety <- lm(biomass ~ temperature + variety, biomass)
 car::Anova(additive_temperature_variety, type=2)
+
 # but temperature effect is also not significant.
 png(file.path(base_path, 'biomass_additive_temperature_variety_residuals.png'))
 plot(additive_temperature_variety, which=1)

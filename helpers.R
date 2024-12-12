@@ -3,3 +3,8 @@ to_signif <- function(pvals) {
     0.001, 0.01, 0.05, 1), symbols = c("***", "**", "*", "n.s.")))
 }
 
+colours_25_36_42 <- RColorBrewer::brewer.pal(3, "Dark2")[c(1, 3, 2)]
+colours_23_28 <- RColorBrewer::brewer.pal(5, "Dark2")[c(5, 4)]
+colours_clusters <- RColorBrewer::brewer.pal(8, "Dark2")[c(6, 8)]
+colours_heterozygosity <- RColorBrewer::brewer.pal(8, "Dark2")[c(6, 7, 8)]
+
