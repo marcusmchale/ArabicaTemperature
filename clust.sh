@@ -3,11 +3,11 @@ source ${BASE_PATH}/venv/bin/activate
 IN_PATH=${BASE_PATH}'/output/gene_expression_25_36_42/clust_input'
 OUT_PATH=${BASE_PATH}'/output/gene_expression_25_36_42/clust_output'
 
-#mkdir ${IN_PATH}
-#ln -s ${BASE_PATH}'/output/gene_expression_25_36_42/treat-control/LFC_36°C.tsv' ${IN_PATH}'/36°C.tsv'
-#ln -s ${BASE_PATH}'/output/gene_expression_25_36_42/treat-control/LFC_42°C.tsv' ${IN_PATH}'/42°C.tsv'
+mkdir ${IN_PATH}
+ln -s ${BASE_PATH}'/output/gene_expression_25_36_42/treat-control/LFC_36°C.tsv' ${IN_PATH}'/36°C.tsv'
+ln -s ${BASE_PATH}'/output/gene_expression_25_36_42/treat-control/LFC_42°C.tsv' ${IN_PATH}'/42°C.tsv'
 
-#clust ${IN_PATH} -n 4 -o $OUT_PATH
+clust ${IN_PATH} -n 4 -o $OUT_PATH
 
 # Write the background genes to a file
 awk -F'\t' ' FNR >= 2 {print $1}' ${IN_PATH}'/36°C.tsv' | tr -d '"' > ${OUT_PATH}'/background'

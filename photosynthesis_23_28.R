@@ -53,24 +53,24 @@ plot_trait_boxplot <- function (trait) {
 }
 lapply(traits, plot_trait_boxplot)
 
-#Temperature effects per variety
+
+# Temperature effects per variety
 assess_models_trait <- function(trait) {
   full_temperature_variety <- lm(as.formula(paste(trait, "~", "temperature * variety")), photosynthesis_23_28)
   print(car::Anova(full_temperature_variety, type=2))
   additive_temperature_variety <- lm(as.formula(paste(trait, "~", "temperature + variety")), photosynthesis_23_28)
   print(car::Anova(additive_temperature_variety, type=2))
-  temperature_heterozygosity_family <- lme4::lmer(as.formula(paste(trait, "~", "temperature + heterozygosity + family + (1|variety) + (1|variety:temperature)")), photosynthesis_23_28)
-  print(car::Anova(temperature_heterozygosity_family, type=2))
-  marginal_temperature <- emmeans::emmeans(additive_temperature_variety, ~ temperature)
-  print(pairs(marginal_temperature, adjust="tukey"))
-  marginal_heterozygosity <- emmeans::emmeans(temperature_heterozygosity_family, ~ heterozygosity)
-  print(pairs(marginal_heterozygosity, adjust="tukey"))
-  marginal_family <- emmeans::emmeans(temperature_heterozygosity_family, ~ family)
-  print(pairs(marginal_family, adjust="tukey"))
-  png(file.path(base_path, paste0(trait, '_additive_temperature_variety_residuals.png')))
-  plot(additive_temperature_variety, which=1)
-  dev.off()
+  temperature_heterozygosity_random_effects<- lme4::lmer(as.formula(paste(trait, "~", "temperature * heterozygosity + (1|variety) + (1|variety:temperature) + (1:family)")), photosynthesis_23_28)
+  print(car::Anova(temperature_heterozygosity_random_effects, type=2))
+
+  marginal_temp <- emmeans::emmeans(temperature_heterozygosity_random_effects, ~ temperature)
+  pairs(marginal_temp, adjust="tukey", reverse=T)
+  marginal_het <- emmeans::emmeans(temperature_heterozygosity_random_effects, ~ heterozygosity)
+  pairs(marginal_het, adjust="tukey", reverse=T)
+  marginal_temp_het <- emmeans::emmeans(temperature_heterozygosity_random_effects, ~ temperature|heterozygosity)
+  pairs(marginal_temp_het, adjust="tukey", reverse=T)
 }
+
 assess_models_trait("A")
 # Significant effect of temperature and variety, non-significant interaction.
 assess_models_trait("Ci")
@@ -79,9 +79,11 @@ assess_models_trait("ETR")
 # Significant effect of temperature and variety, non-significant interaction.
 
 # plot temperature differences account for a fixed effect of variety for all traits.
-plot_temperature_trait <- function(trait) {
-  additive_temperature_variety <- lm(as.formula(paste(trait, "~", "temperature + variety")), photosynthesis_23_28)
-  marginal_temperature <- emmeans::emmeans(additive_temperature_variety, ~ temperature)
+plot_temperature_het_trait <- function(trait) {
+  # additive_temperature_variety <- lm(as.formula(paste(trait, "~", "temperature + variety")), photosynthesis_23_28)
+  # marginal_temperature <- emmeans::emmeans(additive_temperature_variety, ~ temperature|heterozygosity)
+  temperature_heterozygosity_random_effects<- lme4::lmer(as.formula(paste(trait, "~", "temperature * heterozygosity + (1|variety) + (1|variety:temperature) + (1:family)")), photosynthesis_23_28)
+  marginal_temperature <- emmeans::emmeans(temperature_heterozygosity_random_effects, ~ temperature|heterozygosity)
   max_value <- marginal_temperature |>
 	as.data.frame() |>
 	dplyr::pull(upper.CL) |>
@@ -90,7 +92,48 @@ plot_temperature_trait <- function(trait) {
   	as.data.frame() |>
   	tidyr::separate_wider_delim(cols=contrast, delim = ' - ', names=c("group1", "group2")) |>
   	dplyr::mutate(
-		y.position=max_value * 1.02, #+ dplyr::row_number(),
+		y.position=max_value * 1.05, #+ dplyr::row_number(),
+		label=to_signif(p.value)
+  	) |>
+  	dplyr::select(group1, group2, heterozygosity, p.value, y.position, label) |>
+  	dplyr::filter(p.value <= 0.05)
+  marginal_temperature <- marginal_temperature |>
+  	as.data.frame()
+  p <- ggplot2::ggplot(
+  	marginal_temperature,
+  	ggplot2::aes(x=temperature, y=emmean, ymin=lower.CL, ymax=upper.CL, colour=temperature)
+  ) +
+  	ggplot2::geom_errorbar() +
+	ggplot2::facet_wrap(~heterozygosity) +
+  	ggplot2::ylab(parse(text=trait_units[[trait]])) +
+	ggplot2::ggtitle(trait_title[[trait]]) +
+  	ggplot2::theme(legend.position='none') +
+  	ggplot2::xlab(ggplot2::element_blank()) +
+  	ggplot2::scale_color_manual(
+		values = colours_23_28
+  	) +
+  	ggpubr::stat_pvalue_manual(temperature_bracket_data, label='label', inherit.aes = F)
+	ggplot2::ggsave(file.path(base_path, paste0(trait, "_temperature_het.png")), width=4, height=4, p)
+}
+
+lapply(traits, plot_temperature_het_trait)
+
+plot_temperature_trait <- function(trait) {
+  # additive_temperature_variety <- lm(as.formula(paste(trait, "~", "temperature + variety")), photosynthesis_23_28)
+  # marginal_temperature <- emmeans::emmeans(additive_temperature_variety, ~ temperature|heterozygosity)
+  temperature_random_effects <- lme4::lmer(as.formula(paste(trait, "~", "temperature + heterozygosity + (1|variety) + (1|variety:temperature) + (1:family)")), photosynthesis_23_28)
+  print(car::Anova(temperature_random_effects, type=2))
+  marginal_temperature <- emmeans::emmeans(temperature_random_effects, ~ temperature)
+
+  max_value <- marginal_temperature |>
+	as.data.frame() |>
+	dplyr::pull(upper.CL) |>
+	max()
+  temperature_bracket_data <- pairs(marginal_temperature, adjust="tukey") |>
+  	as.data.frame() |>
+  	tidyr::separate_wider_delim(cols=contrast, delim = ' - ', names=c("group1", "group2")) |>
+  	dplyr::mutate(
+		y.position=max_value * 1.05, #+ dplyr::row_number(),
 		label=to_signif(p.value)
   	) |>
   	dplyr::select(group1, group2, p.value, y.position, label) |>
@@ -110,7 +153,6 @@ plot_temperature_trait <- function(trait) {
 		values = colours_23_28
   	) +
   	ggpubr::stat_pvalue_manual(temperature_bracket_data, label='label', inherit.aes = F)
-	ggplot2::ggsave(file.path(base_path, paste0(trait, "_temperature.png")), width=2, height=6, p)
+	ggplot2::ggsave(file.path(base_path, paste0(trait, "_temperature.png")), width=2, height=4, p)
 }
-
 lapply(traits, plot_temperature_trait)

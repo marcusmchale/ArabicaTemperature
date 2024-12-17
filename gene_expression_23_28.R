@@ -251,7 +251,6 @@ lapply(varieties, variety_temperature_response)
 # the main effect.
 # Such genes are identified by P.Value of an F.test (prior to FDR correction to be conservative)
 # on the coefficients from the "contrast_variety_temperature_interaction" contrasts described above
-
 to_exclude <- limma::topTable(all_temperature_ebayes, coef=colnames(contrast_variety_temperature_interaction), number=Inf) |>
   as.data.frame() |>
   tibble::rownames_to_column('GeneID') |>
@@ -265,9 +264,9 @@ temperature_main_table <- limma::topTreat(all_temperature_treat[to_consider,], c
 	  tibble::rownames_to_column('GeneID')
 write.table(temperature_main_table, file = file.path(base_path, 'temperature', 'main_effect_All_28-23.tsv'), sep="\t", row.names = F)
 
-# For the heterozygosity temperature effects (Pure, Hybrid and Wild),
-# as above, remove genes from consideration where the effect of temperature on a variety varies
-# from the average effect across other varieties of the same heterozygosity class,
+# For the heterozygosity specific temperature effects
+# remove genes from consideration where the effect of temperature for varieties of that class
+# varies from the average effect among varieties of the same heterozygosity class,
 # i.e. filter by F.test across relevant coefficients for the var:Temperature.Het effect
 het_class_varieties <- function(het_classes) {
   s2c |>

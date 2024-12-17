@@ -25,24 +25,11 @@ biomass <- read.table("data/biomass.tsv", sep="\t", header=T)  |>
   dplyr::arrange(heterozygosity, family) |>
   dplyr::mutate(
 	variety = factor(variety, levels=unique(variety)),
-	temperature= factor(temperature, levels=c("23°C", "28°C"))
-  )
-
-#Temperature effects per variety
-nested_temperature_variety <- lm(biomass ~ 0 + variety + temperature + variety:temperature, biomass)
-car::Anova(nested_temperature_variety, type=2)
-
-individual_temperature_resonses <- summary(nested_temperature_variety)$coefficients |>
-  as.data.frame() |>
-  tibble::rownames_to_column("coef") |>
-  dplyr::filter(grepl('temperature', coef)) |>
-  dplyr::mutate(
-	variety=stringr::str_match(coef, 'variety([a-z|A-Z|0-9|\\s]+)')[,2],
-	p.value=`Pr(>|t|)`,
-	q.value=p.adjust(`Pr(>|t|)`, method='BH')
+	temperature = factor(temperature, levels=c("23°C", "28°C")),
+	group = paste(variety,temperature, sep="."),
+	group = factor(group, levels=unique(group))
   ) |>
-  dplyr::select(variety, p.value, q.value)
-# No evidence of an impact of temperature on each variety after FDR correction.
+  dplyr::arrange(temperature, variety)
 
 # plot boxplot of biomass across varieties
 p <- ggplot2::ggplot(biomass, ggplot2::aes(x=temperature, y=biomass, colour=temperature)) +
@@ -59,45 +46,142 @@ p <- ggplot2::ggplot(biomass, ggplot2::aes(x=temperature, y=biomass, colour=temp
   #ggplot2::scale_x_discrete(breaks = NULL)
 ggplot2::ggsave(file.path(base_path, "biomass_boxplot.png"), width=4, height=6, p)
 
-# Consider a two factor model
-full_temperature_variety <- lm(biomass ~ temperature * variety, biomass)
-car::Anova(full_temperature_variety, type=2)
-# no significant interactions
+variety_temperature_full <- lm(biomass ~ variety * temperature, biomass)
+car::Anova(variety_temperature_full, type=2)
 
-additive_temperature_variety <- lm(biomass ~ temperature + variety, biomass)
-car::Anova(additive_temperature_variety, type=2)
+variety_temperature_additive <- lm(biomass ~ variety + temperature, biomass)
+car::Anova(variety_temperature_additive, type=2)
 
-# but temperature effect is also not significant.
-png(file.path(base_path, 'biomass_additive_temperature_variety_residuals.png'))
-plot(additive_temperature_variety, which=1)
-dev.off()
-# no evidence of heteroskedasticity
-# also no significant evidence of a consistent temperature effect
+variety_nested_temperature <- lm(biomass ~ variety + variety:temperature, biomass)
+car::Anova(variety_nested_temperature, type=2)
+#
 
-# to consider heterozygosity/family we need to a different model
-# need to account for grouped measures of variety, and distinct responses of variety to temperature
-temperature_family_heterozygosity <- lme4::lmer(biomass ~ temperature + family + heterozygosity + (1|variety) + (1|variety:temperature) , biomass)
-car::Anova(temperature_family_heterozygosity, type=2)
-# significant main effects of family and heterozygosity
+individual_temperature_resonses <- summary(variety_nested_temperature)$coefficients |>
+  as.data.frame() |>
+  tibble::rownames_to_column("coef") |>
+  dplyr::filter(grepl('temperature', coef)) |>
+  dplyr::mutate(
+	variety=stringr::str_match(coef, 'variety([a-z|A-Z|0-9|\\s]+)')[,2],
+	q.value=p.adjust(`Pr(>|t|)`, method='BH')
+  ) |>
+  dplyr::select(variety, Estimate, "Std. Error", "t value", "Pr(>|t|)", q.value) |>
+  dplyr::mutate(dplyr::across(dplyr::where(is.numeric), \(x) round(x, 2)))
+# any significant effects are positive, none after after FDR correction by BH.
+write.table(
+  individual_temperature_resonses,
+  file=file.path(base_path, "biomass_differences.tsv"),
+  row.names=F
+)
 
-# First check for interactions that might need to be considered
-temperature_family_heterozygosity_full <- lme4::lmer(biomass ~ temperature + family + heterozygosity + temperature:family + temperature:heterozygosity + family:heterozygosity + (1|variety) + (1|variety:temperature), biomass)
-car::Anova(temperature_family_heterozygosity_full, type=2)
-# very low probability of family:heterozygosity interactions, remove it first
-temperature_family_heterozygosity_reduced <- lme4::lmer(biomass ~ temperature + family + heterozygosity + temperature:family + temperature:heterozygosity + (1|variety) + (1|variety:temperature), biomass)
-car::Anova(temperature_family_heterozygosity_reduced, type=2)
-# the other two interactions are also not significant, remove them both (also tested sequentially removing each)
-temperature_family_heterozygosity_reduced1 <- lme4::lmer(biomass ~ temperature + family + heterozygosity + temperature:family + (1|variety) + (1|variety:temperature), biomass)
-car::Anova(temperature_family_heterozygosity_reduced1, type=2)
-temperature_family_heterozygosity_reduced2 <- lme4::lmer(biomass ~ temperature + family + heterozygosity + temperature:heterozygosity + (1|variety) + (1|variety:temperature), biomass)
-car::Anova(temperature_family_heterozygosity_reduced2, type=2)
-# Seems reasonable to proceed with the additive model
 
-# Prefer the simplicity of the additive temperature variety model for temperature effects
-# however for heterozygosity and family effects we use the temperature_family_heterozygosity specification.
-marginal_heterozygosity <- emmeans::emmeans(temperature_family_heterozygosity, ~ heterozygosity)
-pairs(marginal_heterozygosity, adjust="tukey")
-# No significant pairwise differences
-marginal_family <- emmeans::emmeans(temperature_family_heterozygosity, ~ family)
-pairs(marginal_family, adjust="tukey")
-# No significant pairwise differences
+# Consider the importance of heterozygosity using random effects models to account for variety and family
+temperature_heterozygosity_random_variety_family_full_model <- lme4::lmer(
+  biomass ~ temperature * heterozygosity + (1|variety) + (1|family) + (1|variety:temperature),
+  biomass
+)
+car::Anova(temperature_heterozygosity_random_variety_family_full_model, type=2)
+# interactions not significant, p=0.077,
+marginal_temp <- emmeans::emmeans(temperature_heterozygosity_random_variety_family_full_model, ~ temperature)
+pairs(marginal_temp, adjust="tukey", reverse=T)
+marginal_het <- emmeans::emmeans(temperature_heterozygosity_random_variety_family_full_model, ~ heterozygosity)
+pairs(marginal_het, adjust="tukey", reverse=T)
+# temperature and heterozygosity not significantly different across all varieties in the full model.
+# However, if we do consider the interactions, marginal means indicate meaningful differences (see below)
+marginal_temp_het <- emmeans::emmeans(temperature_heterozygosity_random_variety_family_full_model, ~ temperature|heterozygosity)
+pairs(marginal_temp_het, adjust="tukey", reverse=T)
+
+max_value <- marginal_temp_het |>
+  as.data.frame() |>
+  dplyr::pull(upper.CL) |>
+  max()
+
+temperature_bracket_data <- pairs(marginal_temp_het, adjust="tukey") |>
+  as.data.frame() |>
+  tidyr::separate_wider_delim(cols=contrast, delim = ' - ', names=c("group1", "group2")) |>
+  dplyr::mutate(
+	  y.position=max_value * 1.02, #+ dplyr::row_number(),
+	  label=to_signif(p.value)
+  ) |>
+  dplyr::select(group1, group2, heterozygosity, p.value, y.position, label) |>
+  dplyr::filter(p.value <= 0.05)
+
+marginal_temperature <- marginal_temp_het |>
+	as.data.frame()
+
+p <- ggplot2::ggplot(
+  marginal_temperature,
+  ggplot2::aes(x=temperature, y=emmean, ymin=lower.CL, ymax=upper.CL, colour=temperature)
+) +
+  ggplot2::geom_errorbar() +
+  ggplot2::facet_wrap(~ heterozygosity) +
+  ggplot2::ylab(parse(text=bquote("g.DW^-1"))) +
+  ggplot2::ggtitle("Biomass") +
+  ggplot2::theme(legend.position='none') +
+  ggplot2::xlab(ggplot2::element_blank()) +
+  ggplot2::scale_color_manual(
+	  values = colours_23_28
+  ) +
+  ggpubr::stat_pvalue_manual(temperature_bracket_data, label='label', inherit.aes = F)
+
+ggplot2::ggsave(file.path(base_path, paste0("biomass_temperature_heterozygosity.png")), width=4, height=4, p)
+# This figure suggests that only wild varieties are affected by increased temperature, and this is a positive effect.
+
+# If we exclude the interaction term:
+temperature_heterozygosity_random_variety_family_additive_model <- lme4::lmer(
+  biomass ~ temperature + heterozygosity + (1|variety) + (1|family) + (1|variety:temperature),
+  biomass
+)
+car::Anova(temperature_heterozygosity_random_variety_family_additive_model, type=2)
+# temperature is no longer significant, though heterozygosity is (without pairwise differences though)
+marginal_temp <- emmeans::emmeans(temperature_heterozygosity_random_variety_family_additive_model, ~ temperature)
+pairs(marginal_temp, adjust="tukey", reverse=T)
+marginal_het <- emmeans::emmeans(temperature_heterozygosity_random_variety_family_additive_model, ~ heterozygosity)
+pairs(marginal_het, adjust="tukey", reverse=T)
+
+# plot this for reference
+max_value <- marginal_temp |>
+  as.data.frame() |>
+  dplyr::pull(upper.CL) |>
+  max()
+
+temperature_bracket_data <- pairs(marginal_temp, adjust="tukey") |>
+  as.data.frame() |>
+  tidyr::separate_wider_delim(cols=contrast, delim = ' - ', names=c("group1", "group2")) |>
+  dplyr::mutate(
+	  y.position=max_value * 1.02, #+ dplyr::row_number(),
+	  label=to_signif(p.value)
+  ) |>
+  dplyr::select(group1, group2, p.value, y.position, label) |>
+  dplyr::filter(p.value <= 0.05)
+
+marginal_temperature <- marginal_temp |>
+	as.data.frame()
+
+p <- ggplot2::ggplot(
+  marginal_temperature,
+  ggplot2::aes(x=temperature, y=emmean, ymin=lower.CL, ymax=upper.CL, colour=temperature)
+) +
+  ggplot2::geom_errorbar() +
+  ggplot2::ylab(parse(text=bquote("g.DW^-1"))) +
+  ggplot2::ggtitle("Biomass") +
+  ggplot2::theme(legend.position='none') +
+  ggplot2::xlab(ggplot2::element_blank()) +
+  ggplot2::scale_color_manual(
+	  values = colours_23_28
+  ) +
+  ggpubr::stat_pvalue_manual(temperature_bracket_data, label='label', inherit.aes = F)
+
+ggplot2::ggsave(file.path(base_path, paste0("biomass_temperature.png")), width=2, height=4, p)
+
+
+
+
+
+marginal_temperature <- emmeans::emmeans(temperature_heterozygosity_random_variety_family_additive_model, ~ temperature|heterozygosity)
+pairs(marginal_temperature, adjust="tukey", reverse=T)
+marginal_temperature <- emmeans::emmeans(temperature_heterozygosity_random_variety_family_additive_model, ~ temperature)
+pairs(marginal_temperature, adjust="tukey", reverse=T)
+marginal_temperature <- emmeans::emmeans(temperature_heterozygosity_random_variety_family_additive_model, ~ heterozygosity)
+pairs(marginal_temperature, adjust="tukey", reverse=T)
+# no pairwise tests are significant
+

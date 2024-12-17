@@ -19,6 +19,9 @@ enrichment_results <- list(
   "Pure_23 - Wild_23" = read_bins(file.path(base_path, "gene_expression_23_28", "domestication", "Pure_23 - Wild_23_bins.tsv")),
   "Pure_28 - Wild_28" = read_bins(file.path(base_path, "gene_expression_23_28", "domestication", "Pure_28 - Wild_28_bins.tsv")),
   "28°C - 23°C" = read_bins(file.path(base_path, "gene_expression_23_28", "temperature", "main_effect_All_28-23_bins.tsv")),
+  "Pure 28°C - 23°C" = read_bins(file.path(base_path, "gene_expression_23_28", "temperature", "main_effect_Pure_28-23_bins.tsv")),
+  "Hybrid 28°C - 23°C" = read_bins(file.path(base_path, "gene_expression_23_28", "temperature", "main_effect_Hybrid_28-23_bins.tsv")),
+  "Wild 28°C - 23°C" = read_bins(file.path(base_path, "gene_expression_23_28", "temperature", "main_effect_Wild_28-23_bins.tsv")),
   "36°C - 25°C, Day 1" = read_bins(file.path(base_path, "gene_expression_25_36_42", "treat-control", "1.3.36_bins.tsv")),
   "36°C - 25°C, Day 2" = read_bins(file.path(base_path, "gene_expression_25_36_42", "treat-control", "2.3.36_bins.tsv")),
   "36°C - 25°C, Day 3" = read_bins(file.path(base_path, "gene_expression_25_36_42", "treat-control", "3.3.36_bins.tsv")),
@@ -57,6 +60,12 @@ plot_groups <- list(
 	"36°C - 25°C, Day 1", "36°C - 25°C, Day 2", "36°C - 25°C, Day 3", "36°C - 25°C, Day 7", "36°C - 25°C, Day 10",
 	"42°C - 25°C, Day 1", "42°C - 25°C, Day 2", "42°C - 25°C, Day 3", "42°C - 25°C, Day 7", "42°C - 25°C, Day 10"
   ),
+  "Temperature_Heterozygosity" = c(
+	"28°C - 23°C",
+	"Pure 28°C - 23°C",
+	"Hybrid 28°C - 23°C",
+	"Wild 28°C - 23°C"
+  ),
   "Heat Stress" = c(
 	"42°C - 36°C, Day 1 ZT 3",
 	"42°C - 36°C, Day 1 ZT 6",
@@ -76,7 +85,8 @@ for (n in seq_along(plot_groups)) {
   group_name <- names(plot_groups)[n]
   enrichment <- enrichment_results |>
 	dplyr::filter(contrast %in% contrast_names) |>
-	tidyr::pivot_longer(c(up, down, diff), names_to = "direction", values_to = "count") |>
+	#tidyr::pivot_longer(c(up, down, diff), names_to = "direction", values_to = "count") |>
+	tidyr::pivot_longer(c(up, down), names_to = "direction", values_to = "count") |>
 	dplyr::mutate(
 	  proportion = count/detected,
 	  proportion = dplyr::if_else(direction == "down", proportion * -1,  proportion),
@@ -114,7 +124,7 @@ for (n in seq_along(plot_groups)) {
 	dplyr::arrange(detected) |>
 	dplyr::group_by(bin_code) |>
 	dplyr::reframe(
-	  label = paste0(sub("^.+\\.","",bin_name), " (n=", paste0(detected, collapse= '-'), ") ", as.character(bin_code)),
+	  label = paste0(sub("^.+\\.","",bin_name), " (n=", paste0(c(detected[1], detected[length(detected)]), collapse= '-'), ") ", as.character(bin_code)),
 	  primary_bin,secondary_bin, tertiary_bin
 	) |>
 	unique() |>
@@ -132,7 +142,7 @@ for (n in seq_along(plot_groups)) {
 	gradient_36<-colorRampPalette(c(colours_25_36_42[2], "white"))
 	gradient_42<-colorRampPalette(c(colours_25_36_42[3], "white"))
 	custom_colours <- RColorBrewer::brewer.pal(8, "Dark2")
-	if (group_name %in% c("High Temperature", "Heat Stress")) {
+	if (group_name %in% c("High Temperature", "Heat Stress", "Temperature_Heterozygosity")) {
 	  if (group_name == "High Temperature") {
 	  	custom_colours <- c(colours_25_36_42[1], gradient_36(7)[1:5], gradient_42(7)[1:5])
 		p <- ggplot2::ggplot(
@@ -157,6 +167,20 @@ for (n in seq_along(plot_groups)) {
 			colour = contrast,
 			fill = contrast_fill,
 			shape = Hour,
+			label = Day,
+			group = interaction(contrast, direction, bin_code)
+		  )
+	  	)
+	  } else if (group_name == "Temperature_Heterozygosity") {
+		#custom_colours <- c("black", colours_heterozygosity)
+		p <- ggplot2::ggplot(
+		  d,
+		  ggplot2::aes(
+			y = forcats::fct_rev(label),
+			x = proportion,
+			colour = contrast,
+			fill = contrast_fill,
+			shape = contrast,
 			label = Day,
 			group = interaction(contrast, direction, bin_code)
 		  )
@@ -231,7 +255,7 @@ for (n in seq_along(plot_groups)) {
 	}
 	p <- p +
 	  ggplot2::geom_vline(xintercept=0, colour="blue", alpha = 0.5, linetype="dashed") +
-	  ggplot2::scale_shape_manual(values = c(21,22,23), drop=F) +
+	  ggplot2::scale_shape_manual(values = c(21,22,23,24), drop=F) +
 	  ggplot2::scale_fill_manual(
 		  na.value = "transparent",
 		  guide = "none",
