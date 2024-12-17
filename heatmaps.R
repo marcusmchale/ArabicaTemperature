@@ -109,6 +109,7 @@ plot_heatmap <- function(cpm, samples, filepath, max_genes=300) {
 	  width=dim(cpm)[2]/4 + max(nchar(rownames(cpm)))/30 ,
 	  limitsize = F
 	))
+  return(NULL)
 }
 
 plot_gene <- function(gene_id, cpm, samples, filepath) {
