@@ -1,0 +1,114 @@
+# install.packages("car")
+# install.packages("emmeans")
+# install.packages("tidyverse")
+source("configuration.R")
+source("helper_functions_23_28.R")
+base_path <- "output/biomass"
+dir.create(file.path(base_path), showWarnings = F)
+
+samples <- read.table("samples/samples_23_28.csv", header=T, sep=",", stringsAsFactors = F) |>
+  dplyr::select(variety, family, heterozygosity, maternal, paternal, pedigree) |>
+  dplyr::distinct() |>
+  dplyr::mutate(
+	heterozygosity = factor(heterozygosity, levels=c("Pure", "Hybrid", "Wild")),
+	family = factor(family, levels=c("A","B","C")),
+	pedigree = factor(pedigree, levels=c("Maternal", "F1", "Paternal"))
+  ) |>
+  dplyr::arrange(heterozygosity, family) |>
+  dplyr::mutate(
+	variety = factor(variety, levels = unique(variety))
+  )
+
+biomass_start <- read.table("data/biomass_start.tsv", sep="\t", header=T) |>
+  dplyr::mutate(
+	variety = factor(Variety),
+	variety = forcats::fct_recode(
+	  variety,
+	  "Centroamericano" = "H1 (H)",
+	  "Rume Sudan" = "Rume sudan",
+	  "T4905" = "Mâle stérile"
+	),
+	temperature = factor(Temperature),
+	temperature = forcats::fct_recode(temperature, "23°C" = "23", "28°C" = "28"),
+	height = High..cm. * 10,
+	diameter = stem.diameter..mm.,
+	internodes = lea.pair.number - 1,
+	id = Plant
+  ) |>
+  dplyr::filter(variety %in% levels(samples$variety)) |>
+  dplyr::select(variety, temperature, id, height, diameter, internodes) |>
+  dplyr::mutate(id = ifelse(temperature=="28°C", id - 8, id))
+
+biomass_end <- read.table("data/biomass_end.tsv", sep="\t", header=T) |>
+  dplyr::mutate(
+	temperature = factor(Temperature),
+	temperature = forcats::fct_recode(
+	  Temperature,
+	  "23°C" = "23/18",
+	  "28°C" = "28/23",
+	),
+	variety = factor(genotype.),
+	variety = forcats::fct_recode(
+		variety,
+		"Centroamericano" = "H1",
+		"T4905" = "Male sterile",
+	  ),
+	id = Plant.name.,
+	height = height..cm. * 10,
+	diameter = Diameter..mm.,
+	internodes = internodes,
+	leaf = Leaves.Dry.Biomass..g.,
+	stem = Stem.Dry.Biomass,
+	root = Root.Dry.Biomass.
+	) |>
+  dplyr::select(variety, temperature, id, height, diameter, internodes, leaf, stem, root)
+
+biomass <- dplyr::left_join(biomass_start, biomass_end, by=c("variety", "temperature", "id"), suffix=c(".start", ".end")) |>
+  dplyr::left_join(samples, by="variety") |>
+  dplyr::arrange(heterozygosity, family) |>
+  dplyr::mutate(
+	variety = factor(variety, levels=unique(variety)),
+	temperature = factor(temperature, levels=c("23°C", "28°C"))
+  ) |>
+  dplyr::arrange(temperature, variety) |>
+  dplyr::rowwise() |>
+  dplyr::mutate(biomass = sum(root, stem, leaf)) |>
+  dplyr::filter(!is.na(height.end)) |>
+  dplyr::mutate(
+	height = height.end - height.start,
+	diameter = diameter.end - diameter.start,
+	internodes = internodes.end - internodes.start
+  )
+
+
+write.table(biomass, file.path(base_path, "biomass.tsv"), sep='\t', row.names=F)
+
+traits <- c(
+  "biomass",
+  "root",
+  "leaf",
+  "stem",
+  "diameter",
+  "diameter.start",
+  "diameter.end",
+  "height",
+  "height.start",
+  "height.end",
+  "internodes",
+  "internodes.start",
+  "internodes.end"
+)
+
+varieties_anovas <- lapply(traits, plot_trait_boxplot, observations=biomass, directory=base_path)
+write.table(bind_anovas(varieties_anovas), file=file.path(base_path, "varieties_pvals.tsv"), sep='\t', row.names=F)
+
+# plot temperature differences
+temperature_anovas <- lapply(traits, plot_temperature_trait, observations=biomass, directory=base_path)
+write.table(bind_anovas(temperature_anovas), file=file.path(base_path, "temperature_pvals.tsv"), sep='\t', row.names=F)
+
+heterozygosities_anovas <- lapply(traits, plot_temperature_het_trait, observations=biomass, directory=base_path)
+write.table(bind_anovas(heterozygosities_anovas), file=file.path(base_path, "heterozygosities_pvals.tsv"), sep='\t', row.names=F)
+
+
+
+

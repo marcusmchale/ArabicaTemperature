@@ -2,7 +2,7 @@
 # Objective : Analysis using limma
 # Created by: marcus
 # Created on: 27/11/2024
-source("helpers.R")
+source("configuration.R")
 base_path <- file.path("output")
 
 read_bins <- function(path) {
@@ -39,7 +39,13 @@ enrichment_results <- list(
   "42°C - 36°C, Day 7 ZT 3" = read_bins(file.path(base_path, "gene_expression_25_36_42", "42-36", "7.3_bins.tsv")),
   "42°C - 36°C, Day 10 ZT 3" = read_bins(file.path(base_path, "gene_expression_25_36_42", "42-36", "10.3_bins.tsv")),
   "Cluster C0" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output", "c0_bins.tsv")),
-  "Cluster C1" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output", "c1_bins.tsv"))
+  "Cluster C1" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output", "c1_bins.tsv")),
+  "Cluster C0 H3" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "c0_bins.tsv")),
+  "Cluster C0 H3 36°C" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "36°C", "c0_bins.tsv")),
+  "Cluster C1 H3 36°C" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "36°C", "c1_bins.tsv")),
+  "Cluster C2 H3 36°C" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "36°C", "c2_bins.tsv")),
+  "Cluster C0 H3 42°C" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "42°C", "c0_bins.tsv")),
+  "Cluster C1 H3 42°C" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "42°C", "c1_bins.tsv"))
 ) |>
   dplyr::bind_rows(.id = "contrast")
 
@@ -50,33 +56,41 @@ enrichment_results <- enrichment_results |>
 	Day = stringr::str_extract(contrast,"(?<=Day\ )[0-9]{1,2}"),
 	Day = ifelse(is.na(Day), "", Day),
 	Hour = stringr::str_extract(contrast,"(?<=ZT\ )[0-9]"),
-	Cluster = stringr::str_extract(contrast,"(?<=Cluster\ C)[0-9]"),
+	Cluster = stringr::str_extract(contrast,"(?<=Cluster\ C)[0-9]\ .*"),
   )
 
 plot_groups <- list(
-  "Domestication" = c("Pure - Wild", "Pure_23 - Wild_23", "Pure_28 - Wild_28"),
-  "High Temperature" = c(
-	"28°C - 23°C",
-	"36°C - 25°C, Day 1", "36°C - 25°C, Day 2", "36°C - 25°C, Day 3", "36°C - 25°C, Day 7", "36°C - 25°C, Day 10",
-	"42°C - 25°C, Day 1", "42°C - 25°C, Day 2", "42°C - 25°C, Day 3", "42°C - 25°C, Day 7", "42°C - 25°C, Day 10"
-  ),
-  "Temperature_Heterozygosity" = c(
-	"28°C - 23°C",
-	"Pure 28°C - 23°C",
-	"Hybrid 28°C - 23°C",
-	"Wild 28°C - 23°C"
-  ),
-  "Heat Stress" = c(
-	"42°C - 36°C, Day 1 ZT 3",
-	"42°C - 36°C, Day 1 ZT 6",
-	"42°C - 36°C, Day 2 ZT 3",
-	"42°C - 36°C, Day 3 ZT 3",
-	"42°C - 36°C, Day 7 ZT 3",
-	"42°C - 36°C, Day 10 ZT 3"
-  ),
-  "Clusters" = c(
-	"Cluster C0",
-	"Cluster C1"
+  #"Domestication" = c("Pure - Wild", "Pure_23 - Wild_23", "Pure_28 - Wild_28"),
+  #"High Temperature" = c(
+#	"28°C - 23°C",
+#	"36°C - 25°C, Day 1", "36°C - 25°C, Day 2", "36°C - 25°C, Day 3", "36°C - 25°C, Day 7", "36°C - 25°C, Day 10",
+#	"42°C - 25°C, Day 1", "42°C - 25°C, Day 2", "42°C - 25°C, Day 3", "42°C - 25°C, Day 7", "42°C - 25°C, Day 10"
+  #),
+  #"Temperature_Heterozygosity" = c(
+#	"28°C - 23°C",
+#	"Pure 28°C - 23°C",
+#	"Hybrid 28°C - 23°C",
+#	"Wild 28°C - 23°C"
+  #),
+  #"Heat Stress" = c(
+#	"42°C - 36°C, Day 1 ZT 3",
+#	"42°C - 36°C, Day 1 ZT 6",
+#	"42°C - 36°C, Day 2 ZT 3",
+#	"42°C - 36°C, Day 3 ZT 3",
+#	"42°C - 36°C, Day 7 ZT 3",
+#	"42°C - 36°C, Day 10 ZT 3"
+  #),
+  #"Clusters" = c(
+#	"Cluster C0",
+#	"Cluster C1"
+  #),
+  "Clusters H3" = "Cluster C0 H3",
+  "Clusters H3 each temperature" = c(
+	"Cluster C0 H3 36°C",
+	"Cluster C1 H3 36°C",
+	"Cluster C2 H3 36°C",
+	"Cluster C0 H3 42°C",
+	"Cluster C1 H3 42°C"
   )
 )
 
@@ -85,8 +99,7 @@ for (n in seq_along(plot_groups)) {
   group_name <- names(plot_groups)[n]
   enrichment <- enrichment_results |>
 	dplyr::filter(contrast %in% contrast_names) |>
-	#tidyr::pivot_longer(c(up, down, diff), names_to = "direction", values_to = "count") |>
-	tidyr::pivot_longer(c(up, down), names_to = "direction", values_to = "count") |>
+	tidyr::pivot_longer(c(up, down, diff), names_to = "direction", values_to = "count") |>
 	dplyr::mutate(
 	  proportion = count/detected,
 	  proportion = dplyr::if_else(direction == "down", proportion * -1,  proportion),
@@ -101,14 +114,13 @@ for (n in seq_along(plot_groups)) {
   	dplyr::ungroup() |>
 	dplyr::filter(detected > 0)
 
-  if (group_name == "Clusters") {
+  if (group_name %in% c("Clusters", "Clusters H3", "Clusters H3 each temperature")) {
 	# not directional enrichment, keep only diff
 	enrichment <- dplyr::filter(enrichment, direction == "diff")
   } else {
 	# directional enrichment keep only up and down
 	enrichment <- dplyr::filter(enrichment, direction %in% c("up", "down"))
   }
-
   bins_of_interest <- enrichment |>
 	dplyr::filter(enriched)  |>
 	dplyr::pull(bin_code) |>
@@ -214,7 +226,7 @@ for (n in seq_along(plot_groups)) {
 			color="black",
 			size=2
 		  )
-	} else if (group_name == "Clusters") {
+	} else if (group_name %in% c("Clusters", "Clusters H3", "Clusters H3 each temperature")) {
 	    #https://colorbrewer2.org/#type=qualitative&scheme=Dark2&n=3
 		custom_colours <- colours_clusters
 		p <- ggplot2::ggplot(
@@ -255,7 +267,7 @@ for (n in seq_along(plot_groups)) {
 	}
 	p <- p +
 	  ggplot2::geom_vline(xintercept=0, colour="blue", alpha = 0.5, linetype="dashed") +
-	  ggplot2::scale_shape_manual(values = c(21,22,23,24), drop=F) +
+	  ggplot2::scale_shape_manual(values = c(21,22,23,24,25), drop=F) +
 	  ggplot2::scale_fill_manual(
 		  na.value = "transparent",
 		  guide = "none",
@@ -265,7 +277,7 @@ for (n in seq_along(plot_groups)) {
 	  ggplot2::scale_color_manual(
 		  values = custom_colours,
 		  labels = sapply(levels(d$contrast), function(x) {
-			if (group_name == "Clusters") {
+			if (group_name %in% c("Clusters", "Clusters H3", "Clusters H3 each temperature")) {
 			  paste0(
 				x,
 				" (n=",
@@ -311,11 +323,6 @@ for (n in seq_along(plot_groups)) {
 		dplyr::left_join(p_build$data[[1]][, c('PANEL','group', 'x', 'y')], by=c("PANEL", "group"))
 	  p_build$data[[3]]$y <- mapped_positions_bias$y.y + 0.3
 	}
-	#} else if (group_name == "Clusters") {
-	#  mapped_positions_cluster <- p_build$data[[2]] |>
-	#	dplyr::left_join(p_build$data[[1]][, c('PANEL','group', 'x', 'y')], by=c("PANEL", "group"))
-	#  p_build$data[[2]]$y <- mapped_positions_cluster$y.y
-	#}
 	height <- ((dim(d)[1]/length(contrast_names))*0.15)+length(unique(d$contrast)) * 0.3 + 2
 	dir.create(file.path(base_path,"enrichment_plots", directory), showWarnings = FALSE, recursive = T)
 	ggplot2::ggsave(
@@ -350,5 +357,4 @@ for (n in seq_along(plot_groups)) {
 	  dplyr::filter(!is.na(contrast))
 	plot_bins(d, group_name, b)
   }
-
 }

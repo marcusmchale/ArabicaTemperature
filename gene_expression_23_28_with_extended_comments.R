@@ -2,7 +2,7 @@
 # Objective : Analysis using limma
 # Created by: marcus
 # Created on: 19/1/2024
-source("helpers.R")
+source("configuration.R")
 
 base_path <- file.path('output', "gene_expression_23_28")
 qc_path <- file.path(base_path, 'qc')
@@ -13,10 +13,6 @@ sink(file=msgfile, type="message")
 timestamp()
 sessionInfo()
 
-alpha <- 0.05
-#lfc <- log2(1.1) # https://doi.org/10.1093/bioinformatics/btp053
-lfc <- log2(1.2)  # default
-#lfc <- log2(1)  # non-zero
 makeContrasts <- limma::makeContrasts
 
 outliers <- scan(file.path(qc_path, 'outliers.txt'), what=character())
@@ -282,8 +278,8 @@ temp_var_treat <- limma::treat(temp_var_fit, lfc=lfc)
 sum(limma::decideTests(all_temperature_treat[,'Temperature']) != limma::decideTests(temp_var_treat[, 'temperature28°C'])) == 0
 sum(round(limma::topTreat(temp_var_treat, coef='temperature28°C', number=Inf), 5) != round(limma::topTreat(all_temperature_treat, coef='Temperature', number=Inf), 5)) == 0
 
-# What doees differ is our ability our selection of those to exclude,
-# as in this case it would depends on the variety chosen for the intercept
+# What does differ is our ability our selection of those to exclude,
+# as in this case it would depend on the variety chosen for the intercept (Limma uses type I SS)
 to_exclude_temp_var <- limma::topTable(temp_var_ebayes, coef=11:18, number=Inf) |>
   as.data.frame() |>
   tibble::rownames_to_column('GeneID') |>

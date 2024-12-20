@@ -2,7 +2,7 @@
 # Objective : Analysis using limma
 # Created by: marcus
 # Created on: 19/1/2024
-source("helpers.R")
+source("configuration.R")
 
 base_path <- file.path('output', "gene_expression_23_28")
 qc_path <- file.path(base_path, 'qc')
@@ -13,10 +13,6 @@ sink(file=msgfile, type="message")
 timestamp()
 sessionInfo()
 
-alpha <- 0.05
-#lfc <- log2(1.1) # https://doi.org/10.1093/bioinformatics/btp053
-lfc <- log2(1.2)  # default
-#lfc <- log2(1)  # non-zero
 makeContrasts <- limma::makeContrasts
 
 outliers <- scan(file.path(qc_path, 'outliers.txt'), what=character())
@@ -330,7 +326,7 @@ het_class_differential_temperature_response <- function(het_class1, het_class2) 
 het_class_differential_temperature_response("Pure", "Wild") # None
 het_class_differential_temperature_response("Hybrid", "Pure")
 # 1 gene has a reduced response in hybrids than pure lines
-# "LOC113702219  Coffea arabica putative late blight resistance protein homolog R1A-3
+# LOC113702219  Coffea arabica putative late blight resistance protein homolog R1A-3
 plot_gene("LOC113702219", directory=file.path(base_path, "temperature", "hybrid-pure"))
 het_class_differential_temperature_response("Hybrid", "Wild") # None
 

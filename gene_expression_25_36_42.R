@@ -2,6 +2,8 @@
 # Objective : Analysis using limma
 # Created by: marcus
 # Created on: 19/11/2024
+source("configuration.R")
+
 base_path <- file.path('output', "gene_expression_25_36_42")
 qc_path <- file.path(base_path, 'qc')
 outputfile <- file(file.path(base_path, 'output.txt'))
@@ -11,10 +13,6 @@ sink(file=msgfile, type="message")
 timestamp()
 sessionInfo()
 
-alpha <- 0.05
-#lfc <- log2(1.1) # https://doi.org/10.1093/bioinformatics/btp053
-lfc <- log2(1.2) # default
-#lfc <- log2(1) # non-zero
 makeContrasts <- limma::makeContrasts
 
 outliers <- scan(file.path(qc_path, 'outliers.txt'), what=character())
@@ -138,6 +136,31 @@ colnames(logFC_42) <- c("GeneID", "1.3", "1.6", "2.3", "3.3", "7.3", "10.3")
 
 write.table(logFC_36, file = file.path(base_path, 'treat-control', "LFC_36°C.tsv"), sep="\t", row.names=F)
 write.table(logFC_42, file = file.path(base_path, 'treat-control', "LFC_42°C.tsv"), sep="\t", row.names=F)
+
+#todo write out degs at H3 only for clustering
+deg_H3 <- limma::decideTests(contrast_group_fit[, -2]) |>
+  as.data.frame() |>
+  dplyr::filter_all(dplyr::any_vars(. != 0)) |>
+  rownames()
+length(deg_H3)
+
+logFC_H3 <- contrast_group_fit$coefficients[deg_H3, -c(2, 8)] |>
+  as.data.frame() |>
+  tibble::rownames_to_column("GeneID")
+
+logFC_H3_36 <- logFC_H3 |>
+  as.data.frame() |>
+  dplyr::select(c("GeneID", dplyr::matches("36")))
+colnames(logFC_H3_36) <- c("GeneID", "1", "2", "3", "7", "10")
+
+logFC_H3_42 <- logFC_H3 |>
+  as.data.frame() |>
+  dplyr::select(c("GeneID", dplyr::matches("42")))
+colnames(logFC_H3_42) <- c("GeneID", "1", "2", "3", "7", "10")
+
+write.table(logFC_H3_36, file = file.path(base_path, 'treat-control', "LFC_H3_36°C.tsv"), sep="\t", row.names=F)
+write.table(logFC_H3_42, file = file.path(base_path, 'treat-control', "LFC_H3_42°C.tsv"), sep="\t", row.names=F)
+
 
 # Compare within each time the differences between treatments
 temperature_contrast_string <- function(day_hour) {

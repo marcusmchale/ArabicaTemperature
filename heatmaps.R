@@ -2,8 +2,7 @@
 # Objective : Create tables of annotated genes, e.g. for heterotic genes
 # Created by: marcus
 # Created on: 19/1/2024
-source("helpers.R")
-alpha <- 0.05
+source("configuration.R")
 
 base_path_23_28 <- file.path('output', "gene_expression_23_28")
 qc_path_23_28 <- file.path(base_path_23_28, 'qc')

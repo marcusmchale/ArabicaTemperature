@@ -1,4 +1,4 @@
-Rscript biomass.R
+Rscript biomass_23_28.R
 Rscript photosynthesis_23_28.R
 Rscript photosynthesis_25_36_42.R
 Rscript QC_23_28.R
