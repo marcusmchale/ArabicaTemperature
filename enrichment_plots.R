@@ -38,14 +38,13 @@ enrichment_results <- list(
   "42°C - 36°C, Day 3 ZT 3" = read_bins(file.path(base_path, "gene_expression_25_36_42", "42-36", "3.3_bins.tsv")),
   "42°C - 36°C, Day 7 ZT 3" = read_bins(file.path(base_path, "gene_expression_25_36_42", "42-36", "7.3_bins.tsv")),
   "42°C - 36°C, Day 10 ZT 3" = read_bins(file.path(base_path, "gene_expression_25_36_42", "42-36", "10.3_bins.tsv")),
-  "Cluster C0" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output", "c0_bins.tsv")),
-  "Cluster C1" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output", "c1_bins.tsv")),
-  "Cluster C0 H3" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "c0_bins.tsv")),
-  "Cluster C0 H3 36°C" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "36°C", "c0_bins.tsv")),
-  "Cluster C1 H3 36°C" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "36°C", "c1_bins.tsv")),
-  "Cluster C2 H3 36°C" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "36°C", "c2_bins.tsv")),
-  "Cluster C0 H3 42°C" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "42°C", "c0_bins.tsv")),
-  "Cluster C1 H3 42°C" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "42°C", "c1_bins.tsv"))
+  "36°C Cluster C0" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "36°C", "c0_bins.tsv")),
+  "36°C Cluster C1" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "36°C", "c1_bins.tsv")),
+  "36°C Cluster C2" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "36°C", "c2_bins.tsv")),
+  "36°C Cluster C3" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "36°C", "c3_bins.tsv")),
+  "36°C Cluster C4" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "36°C", "c4_bins.tsv")),
+  "42°C Cluster C0" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "42°C", "c0_bins.tsv")),
+  "42°C Cluster C1" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "42°C", "c1_bins.tsv"))
 ) |>
   dplyr::bind_rows(.id = "contrast")
 
@@ -56,41 +55,38 @@ enrichment_results <- enrichment_results |>
 	Day = stringr::str_extract(contrast,"(?<=Day\ )[0-9]{1,2}"),
 	Day = ifelse(is.na(Day), "", Day),
 	Hour = stringr::str_extract(contrast,"(?<=ZT\ )[0-9]"),
-	Cluster = stringr::str_extract(contrast,"(?<=Cluster\ C)[0-9]\ .*"),
+	Cluster = stringr::str_extract(contrast,"(?<=Cluster\ C)[0-9]$"),
   )
 
 plot_groups <- list(
-  #"Domestication" = c("Pure - Wild", "Pure_23 - Wild_23", "Pure_28 - Wild_28"),
-  #"High Temperature" = c(
-#	"28°C - 23°C",
-#	"36°C - 25°C, Day 1", "36°C - 25°C, Day 2", "36°C - 25°C, Day 3", "36°C - 25°C, Day 7", "36°C - 25°C, Day 10",
-#	"42°C - 25°C, Day 1", "42°C - 25°C, Day 2", "42°C - 25°C, Day 3", "42°C - 25°C, Day 7", "42°C - 25°C, Day 10"
-  #),
-  #"Temperature_Heterozygosity" = c(
-#	"28°C - 23°C",
-#	"Pure 28°C - 23°C",
-#	"Hybrid 28°C - 23°C",
-#	"Wild 28°C - 23°C"
-  #),
-  #"Heat Stress" = c(
-#	"42°C - 36°C, Day 1 ZT 3",
-#	"42°C - 36°C, Day 1 ZT 6",
-#	"42°C - 36°C, Day 2 ZT 3",
-#	"42°C - 36°C, Day 3 ZT 3",
-#	"42°C - 36°C, Day 7 ZT 3",
-#	"42°C - 36°C, Day 10 ZT 3"
-  #),
-  #"Clusters" = c(
-#	"Cluster C0",
-#	"Cluster C1"
-  #),
-  "Clusters H3" = "Cluster C0 H3",
-  "Clusters H3 each temperature" = c(
-	"Cluster C0 H3 36°C",
-	"Cluster C1 H3 36°C",
-	"Cluster C2 H3 36°C",
-	"Cluster C0 H3 42°C",
-	"Cluster C1 H3 42°C"
+  "Domestication" = c("Pure - Wild", "Pure_23 - Wild_23", "Pure_28 - Wild_28"),
+  "High Temperature" = c(
+	"28°C - 23°C",
+	"36°C - 25°C, Day 1", "36°C - 25°C, Day 2", "36°C - 25°C, Day 3", "36°C - 25°C, Day 7", "36°C - 25°C, Day 10",
+	"42°C - 25°C, Day 1", "42°C - 25°C, Day 2", "42°C - 25°C, Day 3", "42°C - 25°C, Day 7", "42°C - 25°C, Day 10"
+  ),
+  "Temperature_Heterozygosity" = c(
+	"28°C - 23°C",
+	"Pure 28°C - 23°C",
+	"Hybrid 28°C - 23°C",
+	"Wild 28°C - 23°C"
+  ),
+  "Heat Stress" = c(
+	"42°C - 36°C, Day 1 ZT 3",
+	"42°C - 36°C, Day 1 ZT 6",
+	"42°C - 36°C, Day 2 ZT 3",
+	"42°C - 36°C, Day 3 ZT 3",
+	"42°C - 36°C, Day 7 ZT 3",
+	"42°C - 36°C, Day 10 ZT 3"
+  ),
+  "Clusters" = c(
+	"36°C Cluster C0",
+	"36°C Cluster C1",
+	"36°C Cluster C2",
+	"36°C Cluster C3",
+	"36°C Cluster C4",
+	"42°C Cluster C0",
+	"42°C Cluster C1"
   )
 )
 
@@ -136,7 +132,7 @@ for (n in seq_along(plot_groups)) {
 	dplyr::arrange(detected) |>
 	dplyr::group_by(bin_code) |>
 	dplyr::reframe(
-	  label = paste0(sub("^.+\\.","",bin_name), " (n=", paste0(c(detected[1], detected[length(detected)]), collapse= '-'), ") ", as.character(bin_code)),
+	  label = paste0(sub("^.+\\.","",bin_name), " (n=", paste0(unique(c(detected[1], detected[length(detected)])), collapse= '-'), ") ", as.character(bin_code)),
 	  primary_bin,secondary_bin, tertiary_bin
 	) |>
 	unique() |>
@@ -208,10 +204,10 @@ for (n in seq_along(plot_groups)) {
 		  size=2,
 		  color='black'
 		) +
-		  ggplot2::geom_text(
-			ggplot2::aes(
-			  label = paste0(
-				ifelse(
+		ggplot2::geom_text(
+		  ggplot2::aes(
+			label = paste0(
+			  ifelse(
 				  bias_direction == "Down" & direction == "down",
 				  paste0(intToUtf8(9664)),
 				  ""
@@ -236,21 +232,21 @@ for (n in seq_along(plot_groups)) {
 			x = proportion,
 			colour = contrast,
 			fill = contrast_fill,
-			shape = Cluster,
+			shape = Temperature,
 			label = Cluster,
 			group = interaction(contrast, Cluster, bin_code)
 		  )
 	  	) +
-		  ggplot2:: geom_point(
-			stat='identity',
-			size = 3,
-			position=ggstance::position_dodgev(height=-0.5)
-		  )
-	  	#+
-		#  ggplot2::geom_text(
-		#  size=2,
-		#  color='black'
-		#)
+	  ggplot2:: geom_point(
+		stat='identity',
+		size = 3,
+		position=ggstance::position_dodgev(height=-0.5)
+	  )	+
+	  ggplot2::geom_text(
+		size=2,
+		color='black'
+	  ) +
+	  ggplot2::labs(colour="Cluster")
 	} else {
 	  p <- ggplot2::ggplot(d, ggplot2::aes(
 		  y = forcats::fct_rev(label),
@@ -322,6 +318,10 @@ for (n in seq_along(plot_groups)) {
 	  mapped_positions_bias <- p_build$data[[3]] |>
 		dplyr::left_join(p_build$data[[1]][, c('PANEL','group', 'x', 'y')], by=c("PANEL", "group"))
 	  p_build$data[[3]]$y <- mapped_positions_bias$y.y + 0.3
+	} else if (group_name %in% c("Clusters")) {
+	  mapped_positions_cluster <- p_build$data[[2]] |>
+		dplyr::left_join(p_build$data[[1]][, c('PANEL','group', 'x', 'y')], by=c("PANEL", "group"))
+	  p_build$data[[2]]$y <- mapped_positions_cluster$y.y
 	}
 	height <- ((dim(d)[1]/length(contrast_names))*0.15)+length(unique(d$contrast)) * 0.3 + 2
 	dir.create(file.path(base_path,"enrichment_plots", directory), showWarnings = FALSE, recursive = T)
@@ -348,13 +348,14 @@ for (n in seq_along(plot_groups)) {
    plot_bins(second_level_enriched, group_name, "_second_level_bins")
 
   d_all <- enrichment |>
+		droplevels(except=c("bias_direction", "contrast_fill")) |>
 		dplyr::filter(!is.na(contrast))
   plot_bins(d_all, group_name, "_all")
 
-  primary_bins_to_plot_enrichment <- unique(enrichment$primary_bin)
-  for (b in primary_bins_to_plot_enrichment) {
-	d <- droplevels(enrichment[enrichment$primary_bin==b,], except=c("bias_direction", "contrast_fill")) |>
-	  dplyr::filter(!is.na(contrast))
-	plot_bins(d, group_name, b)
-  }
+  #primary_bins_to_plot_enrichment <- unique(enrichment$primary_bin)
+  #for (b in primary_bins_to_plot_enrichment) {
+#	d <- droplevels(enrichment[enrichment$primary_bin==b,], except=c("bias_direction", "contrast_fill")) |>
+#	  dplyr::filter(!is.na(contrast))
+#	plot_bins(d, group_name, b)
+  #}
 }

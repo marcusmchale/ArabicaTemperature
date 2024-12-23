@@ -114,30 +114,34 @@ group_result <- function(group) {
 lapply(treatment_groups, group_result)
 
 # write fold changes for clustering analysis
-deg <- limma::decideTests(contrast_group_fit) |>
-  as.data.frame() |>
-  dplyr::filter_all(dplyr::any_vars(. != 0)) |>
-  rownames()
-length(deg)
+# Note this was initially performed then removed due to the strong influence of H6 on clustering,
+# also expect that many of these DEGs are tied to the circadian clock.
+#deg <- limma::decideTests(contrast_group_fit) |>
+#  as.data.frame() |>
+#  dplyr::filter_all(dplyr::any_vars(. != 0)) |>
+#  rownames()
+#length(deg)
+#
+#logFC <- contrast_group_fit$coefficients[deg,] |>
+#  as.data.frame() |>
+#  tibble::rownames_to_column("GeneID")
+#
+#logFC_36 <- logFC |>
+#  as.data.frame() |>
+#  dplyr::select(c("GeneID", dplyr::matches("36")))
+#colnames(logFC_36) <- c("GeneID", "1.3", "1.6", "2.3", "3.3", "7.3", "10.3")
+#
+#logFC_42 <- logFC |>
+#  as.data.frame() |>
+#  dplyr::select(c("GeneID", dplyr::matches("42")))
+#colnames(logFC_42) <- c("GeneID", "1.3", "1.6", "2.3", "3.3", "7.3", "10.3")
+#
+#write.table(logFC_36, file = file.path(base_path, 'treat-control', "LFC_36°C.tsv"), sep="\t", row.names=F)
+#write.table(logFC_42, file = file.path(base_path, 'treat-control', "LFC_42°C.tsv"), sep="\t", row.names=F)
 
-logFC <- contrast_group_fit$coefficients[deg,] |>
-  as.data.frame() |>
-  tibble::rownames_to_column("GeneID")
+# write out degs at H3 only for clustering
 
-logFC_36 <- logFC |>
-  as.data.frame() |>
-  dplyr::select(c("GeneID", dplyr::matches("36")))
-colnames(logFC_36) <- c("GeneID", "1.3", "1.6", "2.3", "3.3", "7.3", "10.3")
 
-logFC_42 <- logFC |>
-  as.data.frame() |>
-  dplyr::select(c("GeneID", dplyr::matches("42")))
-colnames(logFC_42) <- c("GeneID", "1.3", "1.6", "2.3", "3.3", "7.3", "10.3")
-
-write.table(logFC_36, file = file.path(base_path, 'treat-control', "LFC_36°C.tsv"), sep="\t", row.names=F)
-write.table(logFC_42, file = file.path(base_path, 'treat-control', "LFC_42°C.tsv"), sep="\t", row.names=F)
-
-#todo write out degs at H3 only for clustering
 deg_H3 <- limma::decideTests(contrast_group_fit[, -2]) |>
   as.data.frame() |>
   dplyr::filter_all(dplyr::any_vars(. != 0)) |>
