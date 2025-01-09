@@ -17,19 +17,17 @@ trait_title <- list(
   "ETR" = "ETR"
 )
 
-bquote("mu*mol~C*.gFW^-1")
-
 trait_units <- list(
-	"biomass" = "grams",
-	"leaf" = "grams",
-	"stem" = "grams",
-	"root" = "grams",
-	"height" = "millimeters",
-	"height.start" = "millimeters",
-	"height.end" = "millimeters",
-	"diameter" = "millimeters",
-	"diameter.start" = "millimeters",
-	"diameter.end" = "millimeters",
+	"biomass" = "g.DW^-1",
+	"leaf" = "g.DW^-1",
+	"stem" = "g.DW^-1",
+	"root" = "g.DW^-1",
+	"height" = "mm",
+	"height.start" = "mm",
+	"height.end" = "mm",
+	"diameter" = "mm",
+	"diameter.start" = "mm",
+	"diameter.end" = "mm",
 	"internodes" = "count",
 	"internodes.start" = "count",
 	"internodes.end" = "count",
@@ -52,8 +50,24 @@ bind_anovas <- function(anova_list) {
   tidyr::pivot_wider(values_from = p.val, names_from=term)
 }
 
+fit_temp <- function(trait, observations) {
+  if (trait_units[[trait]] == "count") {
+	m <- glm(
+	  as.formula(paste(trait, "~", "temperature")),
+	  observations,
+	  family="poisson"
+	)
+  } else {
+	m <- lm(
+	  as.formula(paste(trait, "~", "temperature")),
+	  observations
+	)
+  }
+  return(m)
+}
+
 fit_temp_var <- function(trait, observations, type="*") {
-if (trait_units[[trait]] == "count") {
+  if (trait_units[[trait]] == "count") {
 	m <- glm(
 	  as.formula(paste(trait, "~", "temperature ", type , " variety")),
 	  observations,
@@ -104,7 +118,6 @@ bracket_data <- function(em, max_value) {
 	dplyr::filter(p.value <= 0.05)
 }
 
-
 get_het_vars <- function(het_class, observations) {
   observations |>
 	dplyr::filter(heterozygosity %in% het_class) |>
@@ -112,24 +125,39 @@ get_het_vars <- function(het_class, observations) {
 	unique()
 }
 
-plot_trait_boxplot <- function (trait, observations, directory) {
-  m <- fit_temp_var(trait, observations, type="*")
-  em <- emmeans::emmeans(m, ~ temperature|variety)
+plot_trait_boxplot <- function (trait, observations, directory, colours) {
+  if ('variety' %in% colnames(observations)) {
+	m <- fit_temp_var(trait, observations, type="*")
+	em <- emmeans::emmeans(m, ~ temperature|variety)
+  } else {
+	m <- fit_temp(trait, observations)
+	em <- emmeans::emmeans(m, ~ temperature)
+  }
+  var_pvals <- pairs(em, adjust="tukey") |> as.data.frame() |> rbind()
+  write.table(
+	var_pvals,
+	file.path(directory, paste0(trait,"_pvals_Tukey.tsv")),
+   	sep='\t',
+	row.names=F
+  )
   max_value <- max(observations[[trait]], na.rm=T)
   brackets <- bracket_data(em, max_value)
+
   p <- ggplot2::ggplot(observations, ggplot2::aes(x=temperature, y=.data[[trait]], colour=temperature)) +
 	ggplot2::geom_boxplot() +
 	ggplot2::scale_color_manual(
-	  values = colours_23_28
+	  values = colours
 	) +
 	ggplot2::ylab(parse(text=trait_units[[trait]])) +
 	ggplot2::ggtitle(trait_title[[trait]]) +
-	ggplot2::facet_wrap(~variety) +
 	ggplot2::xlab("") +
 	ggplot2::theme(legend.position = 'none') +
-	ggplot2::ylim(NA, max_value*1.1) +
-  	ggpubr::stat_pvalue_manual(brackets, label='label', inherit.aes = F)
-  ggplot2::ggsave(file.path(directory, paste0(trait,"_varieties.png")), width=4, height=6, p)
+	ggplot2::ylim(NA, max_value*1.1)
+  if ('variety' %in% colnames(observations)) {
+	p <- p + ggplot2::facet_wrap(~variety)
+  }
+  p <- p + ggpubr::stat_pvalue_manual(brackets, label='label', inherit.aes = F)
+  ggplot2::ggsave(file.path(directory, paste0(trait,".png")), width=4, height=6, p)
   return(data.frame(trait=trait, car::Anova(m, type=2)))
 }
 
@@ -158,6 +186,14 @@ plot_temperature_trait <- function(trait, observations, directory) {
 plot_temperature_het_trait <- function(trait, observations, directory) {
   m <- fit_random_het_temp(trait, observations, "*")
   em <- emmeans::emmeans(m, ~ temperature|heterozygosity)
+  het_pvals <- pairs(em, adjust="tukey") |> as.data.frame() |> rbind()
+  write.table(
+	het_pvals,
+	file.path(directory, paste0(trait,"_pvals_Tukey_heterozygosity.tsv")),
+   	sep='\t',
+	row.names=F
+  )
+
   df <- em_to_df(em, trait)
   brackets <- bracket_data(em, max(df$upper.CL))
   p <- ggplot2::ggplot(

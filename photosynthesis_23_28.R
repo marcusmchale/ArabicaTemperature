@@ -2,7 +2,7 @@
 # install.packages("emmeans")
 # install.packages("tidyverse")
 source("configuration.R")
-source("helper_functions_23_28.R")
+source("helper_functions.R")
 base_path <- "output/photosynthesis_23_28"
 dir.create(file.path(base_path), showWarnings = F)
 
@@ -29,8 +29,8 @@ photosynthesis_23_28 <- read.table("data/photosynthesis_23_28.csv", sep="\t", he
 
 traits <- c("A", "Ci", "ETR")
 
-varieties_anovas <- lapply(traits, plot_trait_boxplot, observations=photosynthesis_23_28, directory=base_path)
-write.table(bind_anovas(varieties_anovas), file=file.path(base_path, "varieties_pvals.tsv"), sep='\t', row.names=F)
+varieties_anovas <- lapply(traits, plot_trait_boxplot, observations=photosynthesis_23_28, directory=base_path, colours=colours_23_28)
+write.table(bind_anovas(varieties_anovas), file=file.path(base_path, "pvals.tsv"), sep='\t', row.names=F)
 
 # plot temperature differences
 temperature_anovas <- lapply(traits, plot_temperature_trait, observations=photosynthesis_23_28, directory=base_path)

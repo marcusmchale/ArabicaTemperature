@@ -2,8 +2,8 @@
 # install.packages("emmeans")
 # install.packages("tidyverse")
 source("configuration.R")
-source("helper_functions_23_28.R")
-base_path <- "output/biomass"
+source("helper_functions.R")
+base_path <- "output/biomass_23_28"
 dir.create(file.path(base_path), showWarnings = F)
 
 samples <- read.table("samples/samples_23_28.csv", header=T, sep=",", stringsAsFactors = F) |>
@@ -80,7 +80,6 @@ biomass <- dplyr::left_join(biomass_start, biomass_end, by=c("variety", "tempera
 	internodes = internodes.end - internodes.start
   )
 
-
 write.table(biomass, file.path(base_path, "biomass.tsv"), sep='\t', row.names=F)
 
 traits <- c(
@@ -88,19 +87,11 @@ traits <- c(
   "root",
   "leaf",
   "stem",
-  "diameter",
-  "diameter.start",
-  "diameter.end",
-  "height",
-  "height.start",
-  "height.end",
-  "internodes",
-  "internodes.start",
-  "internodes.end"
+  "height"
 )
 
-varieties_anovas <- lapply(traits, plot_trait_boxplot, observations=biomass, directory=base_path)
-write.table(bind_anovas(varieties_anovas), file=file.path(base_path, "varieties_pvals.tsv"), sep='\t', row.names=F)
+varieties_anovas <- lapply(traits, plot_trait_boxplot, observations=biomass, directory=base_path, colours=colours_23_28)
+write.table(bind_anovas(varieties_anovas), file=file.path(base_path, "pvals.tsv"), sep='\t', row.names=F)
 
 # plot temperature differences
 temperature_anovas <- lapply(traits, plot_temperature_trait, observations=biomass, directory=base_path)
@@ -108,7 +99,6 @@ write.table(bind_anovas(temperature_anovas), file=file.path(base_path, "temperat
 
 heterozygosities_anovas <- lapply(traits, plot_temperature_het_trait, observations=biomass, directory=base_path)
 write.table(bind_anovas(heterozygosities_anovas), file=file.path(base_path, "heterozygosities_pvals.tsv"), sep='\t', row.names=F)
-
 
 
 
