@@ -71,6 +71,7 @@ dge_list <- edgeR::DGEList(
   samples = s2c,
   group = s2c$group
 )
+
 dge_list <- dge_list[edgeR::filterByExpr(dge_list), ] |>
   edgeR::calcNormFactors()
 

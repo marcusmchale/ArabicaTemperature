@@ -15,13 +15,13 @@ read_bins <- function(path) {
 }
 
 enrichment_results <- list(
-  "Pure - Wild" = read_bins(file.path(base_path, "gene_expression_23_28", "domestication", "Pure - Wild_bins.tsv")),
-  "Pure_23 - Wild_23" = read_bins(file.path(base_path, "gene_expression_23_28", "domestication", "Pure_23 - Wild_23_bins.tsv")),
-  "Pure_28 - Wild_28" = read_bins(file.path(base_path, "gene_expression_23_28", "domestication", "Pure_28 - Wild_28_bins.tsv")),
+  #"Pure - Wild" = read_bins(file.path(base_path, "gene_expression_23_28", "domestication", "Pure - Wild_bins.tsv")),
+  #"Pure_23 - Wild_23" = read_bins(file.path(base_path, "gene_expression_23_28", "domestication", "Pure_23 - Wild_23_bins.tsv")),
+  #"Pure_28 - Wild_28" = read_bins(file.path(base_path, "gene_expression_23_28", "domestication", "Pure_28 - Wild_28_bins.tsv")),
   "28°C - 23°C" = read_bins(file.path(base_path, "gene_expression_23_28", "temperature", "main_effect_All_28-23_bins.tsv")),
-  "Pure 28°C - 23°C" = read_bins(file.path(base_path, "gene_expression_23_28", "temperature", "main_effect_Pure_28-23_bins.tsv")),
-  "Hybrid 28°C - 23°C" = read_bins(file.path(base_path, "gene_expression_23_28", "temperature", "main_effect_Hybrid_28-23_bins.tsv")),
-  "Wild 28°C - 23°C" = read_bins(file.path(base_path, "gene_expression_23_28", "temperature", "main_effect_Wild_28-23_bins.tsv")),
+  #"Pure 28°C - 23°C" = read_bins(file.path(base_path, "gene_expression_23_28", "temperature", "main_effect_Pure_28-23_bins.tsv")),
+  #"Hybrid 28°C - 23°C" = read_bins(file.path(base_path, "gene_expression_23_28", "temperature", "main_effect_Hybrid_28-23_bins.tsv")),
+  #"Wild 28°C - 23°C" = read_bins(file.path(base_path, "gene_expression_23_28", "temperature", "main_effect_Wild_28-23_bins.tsv")),
   "36°C - 25°C, Day 1" = read_bins(file.path(base_path, "gene_expression_25_36_42", "treat-control", "1.3.36_bins.tsv")),
   "36°C - 25°C, Day 2" = read_bins(file.path(base_path, "gene_expression_25_36_42", "treat-control", "2.3.36_bins.tsv")),
   "36°C - 25°C, Day 3" = read_bins(file.path(base_path, "gene_expression_25_36_42", "treat-control", "3.3.36_bins.tsv")),
@@ -65,12 +65,12 @@ plot_groups <- list(
 	"36°C - 25°C, Day 1", "36°C - 25°C, Day 2", "36°C - 25°C, Day 3", "36°C - 25°C, Day 7", "36°C - 25°C, Day 10",
 	"42°C - 25°C, Day 1", "42°C - 25°C, Day 2", "42°C - 25°C, Day 3", "42°C - 25°C, Day 7", "42°C - 25°C, Day 10"
   ),
-  "Temperature_Heterozygosity" = c(
-	"28°C - 23°C",
-	"Pure 28°C - 23°C",
-	"Hybrid 28°C - 23°C",
-	"Wild 28°C - 23°C"
-  ),
+#  "Temperature_Heterozygosity" = c(
+#	"28°C - 23°C",
+#	"Pure 28°C - 23°C",
+#	"Hybrid 28°C - 23°C",
+#	"Wild 28°C - 23°C"
+#  ),
   "Heat Stress" = c(
 	"42°C - 36°C, Day 1 ZT 3",
 	"42°C - 36°C, Day 1 ZT 6",

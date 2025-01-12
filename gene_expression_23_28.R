@@ -76,8 +76,10 @@ dge_list <- edgeR::DGEList(
   samples = s2c,
   group = s2c$group
 )
+
 dge_list <- dge_list[edgeR::filterByExpr(dge_list), ] |>
   edgeR::calcNormFactors()
+nrow(dge_list)
 
 cpm <- as.data.frame(edgeR::cpm(dge_list$counts)) |>
   dplyr::rename_with(function(x) stringr::str_sub(x, start=7, end=8)) |>
@@ -113,7 +115,6 @@ plot_gene <- function(gene_id, directory) {
 	ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 45, hjust=1))
   ggplot2::ggsave(p, filename=filepath, height=4, width=6)
 }
-
 
 model <- ~ 0 + group
 design <- model.matrix(model, s2c)
@@ -167,59 +168,59 @@ contrast_variety_temperature_interaction <- do.call(makeContrasts, c(contrast_va
 colnames(contrast_variety_temperature_interaction) <- paste0(varieties, ":Temperature")
 
 # Then similar contrasts, but for considering the main temperature effect within a heterozygosity class
-contrast_heterozygosity_temperature_string <- function(het_class) {
-   groups_23 <- s2c |>
-	 dplyr::filter(temperature == '23°C', heterozygosity == het_class) |>
-	 dplyr::pull(group) |>
-	 unique()
-  groups_28 <- s2c |>
-	dplyr::filter(temperature == '28°C', heterozygosity == het_class) |>
-	dplyr::pull(group) |>
-	unique()
-  paste0(
-	'(',
-	paste0(groups_28, collapse= ' + '),
-	')/',
-	length(groups_28),
-	' - (',
-	paste0(groups_23, collapse = ' + '),
-	')/',
-	length(groups_23))
-}
-contrast_heterozygosity_temperature_strings <- sapply(heterozygosity_classes, contrast_heterozygosity_temperature_string)
-contrast_heterozygosity_temperature <- do.call(makeContrasts, c(contrast_heterozygosity_temperature_strings, list(levels=make.names(colnames(design)))))
-colnames(contrast_heterozygosity_temperature) <- heterozygosity_classes
-
-het_class_from_var <- function(var_name) {
-  s2c |>
-	dplyr::filter(variety == var_name) |>
-	dplyr::pull(heterozygosity) |>
-	unique()
-}
-
-# And where the effect of temperature on a variety varies relative to the average temperature effect within this heterozygosity class
-contrast_variety_temperature_interaction_within_heterozygosity_string <- function(var_name) {
-  paste0('(',contrast_variety_temperature_string(var_name), ') - (', contrast_heterozygosity_temperature_string(het_class_from_var(var_name)), ')')
-}
-contrast_variety_temperature_interaction_within_heterozygosity_strings <- sapply(varieties, contrast_variety_temperature_interaction_within_heterozygosity_string)
-contrast_variety_temperature_interaction_within_heterozygosity <- do.call(makeContrasts, c(contrast_variety_temperature_interaction_within_heterozygosity_strings, list(levels=make.names(colnames(design)))))
-colnames(contrast_variety_temperature_interaction_within_heterozygosity) <- paste0(varieties, ":Temperature.Het")
-
-# also contrast temperature responses across heterozygosity classes to see where these vary
-contrast_heterozygosity_relative_temperature_response_strings <- list(
-  'Pure - Wild' = paste0('(', contrast_heterozygosity_temperature_string("Pure"), ') - (', contrast_heterozygosity_temperature_string("Wild"), ')'),
-  'Hybrid - Pure' = paste0('(', contrast_heterozygosity_temperature_string("Hybrid"), ') - (', contrast_heterozygosity_temperature_string("Pure"), ')'),
-  'Hybrid - Wild' = paste0('(', contrast_heterozygosity_temperature_string("Hybrid"), ') - (', contrast_heterozygosity_temperature_string("Wild"), ')')
-)
-contrast_heterozygosity_relative_temperature_response <- do.call(makeContrasts, c(contrast_heterozygosity_relative_temperature_response_strings, list(levels=make.names(colnames(design)))))
+#contrast_heterozygosity_temperature_string <- function(het_class) {
+#   groups_23 <- s2c |>
+#	 dplyr::filter(temperature == '23°C', heterozygosity == het_class) |>
+#	 dplyr::pull(group) |>
+#	 unique()
+#  groups_28 <- s2c |>
+#	dplyr::filter(temperature == '28°C', heterozygosity == het_class) |>
+#	dplyr::pull(group) |>
+#	unique()
+#  paste0(
+#	'(',
+#	paste0(groups_28, collapse= ' + '),
+#	')/',
+#	length(groups_28),
+#	' - (',
+#	paste0(groups_23, collapse = ' + '),
+#	')/',
+#	length(groups_23))
+#}
+#contrast_heterozygosity_temperature_strings <- sapply(heterozygosity_classes, contrast_heterozygosity_temperature_string)
+#contrast_heterozygosity_temperature <- do.call(makeContrasts, c(contrast_heterozygosity_temperature_strings, list(levels=make.names(colnames(design)))))
+#colnames(contrast_heterozygosity_temperature) <- heterozygosity_classes
+#
+#het_class_from_var <- function(var_name) {
+#  s2c |>
+#	dplyr::filter(variety == var_name) |>
+#	dplyr::pull(heterozygosity) |>
+#	unique()
+#}
+#
+## And where the effect of temperature on a variety varies relative to the average temperature effect within this heterozygosity class
+#contrast_variety_temperature_interaction_within_heterozygosity_string <- function(var_name) {
+#  paste0('(',contrast_variety_temperature_string(var_name), ') - (', contrast_heterozygosity_temperature_string(het_class_from_var(var_name)), ')')
+#}
+#contrast_variety_temperature_interaction_within_heterozygosity_strings <- sapply(varieties, contrast_variety_temperature_interaction_within_heterozygosity_string)
+#contrast_variety_temperature_interaction_within_heterozygosity <- do.call(makeContrasts, c(contrast_variety_temperature_interaction_within_heterozygosity_strings, list(levels=make.names(colnames(design)))))
+#colnames(contrast_variety_temperature_interaction_within_heterozygosity) <- paste0(varieties, ":Temperature.Het")
+#
+## also contrast temperature responses across heterozygosity classes to see where these vary
+#contrast_heterozygosity_relative_temperature_response_strings <- list(
+#  'Pure - Wild' = paste0('(', contrast_heterozygosity_temperature_string("Pure"), ') - (', contrast_heterozygosity_temperature_string("Wild"), ')'),
+#  'Hybrid - Pure' = paste0('(', contrast_heterozygosity_temperature_string("Hybrid"), ') - (', contrast_heterozygosity_temperature_string("Pure"), ')'),
+#  'Hybrid - Wild' = paste0('(', contrast_heterozygosity_temperature_string("Hybrid"), ') - (', contrast_heterozygosity_temperature_string("Wild"), ')')
+#)
+#contrast_heterozygosity_relative_temperature_response <- do.call(makeContrasts, c(contrast_heterozygosity_relative_temperature_response_strings, list(levels=make.names(colnames(design)))))
 
 all_temperature_contrasts <- cbind(
   contrast_variety_temperature,
   contrast_all_temperature,
-  contrast_variety_temperature_interaction,
-  contrast_heterozygosity_temperature,
-  contrast_variety_temperature_interaction_within_heterozygosity,
-  contrast_heterozygosity_relative_temperature_response
+  contrast_variety_temperature_interaction
+  #contrast_heterozygosity_temperature,
+  #contrast_variety_temperature_interaction_within_heterozygosity,
+  #contrast_heterozygosity_relative_temperature_response
 )
 
 # Calculate coefficients and t-statistics for these contrasts.
@@ -264,74 +265,74 @@ write.table(temperature_main_table, file = file.path(base_path, 'temperature', '
 # remove genes from consideration where the effect of temperature for varieties of that class
 # varies from the average effect among varieties of the same heterozygosity class,
 # i.e. filter by F.test across relevant coefficients for the var:Temperature.Het effect
-het_class_varieties <- function(het_classes) {
-  s2c |>
-	dplyr::filter(heterozygosity %in% het_classes) |>
-	dplyr::pull(variety) |>
-	unique()
-}
-var_temp_interaction_within_het <- function(het_class) {
-  limma::topTable(all_temperature_ebayes, coef=paste0(het_class_varieties(het_class), ":Temperature.Het"), number=Inf) |>
-	as.data.frame() |>
-	tibble::rownames_to_column('GeneID') |>
-	dplyr::filter(P.Value <= alpha) |>
-	dplyr::pull(GeneID)
-}
-to_exclude_het <- lapply(heterozygosity_classes, var_temp_interaction_within_het)
-names(to_exclude_het) <- heterozygosity_classes
-het_class_main_temperature_effect <- function(het_class) {
-  print(paste0(
-	"Genes to exclude from assessment of main effect of temperature within ", het_class, ": ",
-	length(to_exclude_het[[het_class]])
-  ))
-  to_consider_het <- !(row.names(all_temperature_fit) %in% to_exclude_het[[het_class]])
-  temperature_het_main_table <- limma::topTreat(all_temperature_treat[to_consider_het,], coef=as.character(het_class), number=Inf) |>
-	  tibble::rownames_to_column('GeneID')
-  write.table(
-	temperature_het_main_table,
-	file = file.path(base_path, 'temperature', paste0('main_effect_',het_class,'_28-23.tsv')),
-	sep="\t", row.names = F
-  )
-  print(paste0("DEGs for main effect of temperature within ", het_class))
-  print(
-	limma::decideTests(all_temperature_treat[to_consider_het,]) |>
-	  summary() |>
-	  as.data.frame() |>
-	  dplyr::filter(Var2==as.character(het_class)) |>
-	  dplyr::select(Var1, Freq)
-  )
-  return(NULL)
-}
-lapply(heterozygosity_classes, het_class_main_temperature_effect)
+#het_class_varieties <- function(het_classes) {
+#  s2c |>
+#	dplyr::filter(heterozygosity %in% het_classes) |>
+#	dplyr::pull(variety) |>
+#	unique()
+#}
+#var_temp_interaction_within_het <- function(het_class) {
+#  limma::topTable(all_temperature_ebayes, coef=paste0(het_class_varieties(het_class), ":Temperature.Het"), number=Inf) |>
+#	as.data.frame() |>
+#	tibble::rownames_to_column('GeneID') |>
+#	dplyr::filter(P.Value <= alpha) |>
+#	dplyr::pull(GeneID)
+#}
+#to_exclude_het <- lapply(heterozygosity_classes, var_temp_interaction_within_het)
+#names(to_exclude_het) <- heterozygosity_classes
+#het_class_main_temperature_effect <- function(het_class) {
+#  print(paste0(
+#	"Genes to exclude from assessment of main effect of temperature within ", het_class, ": ",
+#	length(to_exclude_het[[het_class]])
+#  ))
+#  to_consider_het <- !(row.names(all_temperature_fit) %in% to_exclude_het[[het_class]])
+#  temperature_het_main_table <- limma::topTreat(all_temperature_treat[to_consider_het,], coef=as.character(het_class), number=Inf) |>
+#	  tibble::rownames_to_column('GeneID')
+#  write.table(
+#	temperature_het_main_table,
+#	file = file.path(base_path, 'temperature', paste0('main_effect_',het_class,'_28-23.tsv')),
+#	sep="\t", row.names = F
+#  )
+#  print(paste0("DEGs for main effect of temperature within ", het_class))
+#  print(
+#	limma::decideTests(all_temperature_treat[to_consider_het,]) |>
+#	  summary() |>
+#	  as.data.frame() |>
+#	  dplyr::filter(Var2==as.character(het_class)) |>
+#	  dplyr::select(Var1, Freq)
+#  )
+#  return(NULL)
+#}
+#lapply(heterozygosity_classes, het_class_main_temperature_effect)
 
 #
-het_class_differential_temperature_response <- function(het_class1, het_class2) {
-  to_consider_het <- !(row.names(all_temperature_fit) %in% unique(unlist(to_exclude_het[c(het_class1, het_class2)])))
-  temperature_diff_main_table <- limma::topTreat(all_temperature_treat[to_consider_het,], coef=paste0(het_class1, ' - ', het_class2), number=Inf) |>
-	  tibble::rownames_to_column('GeneID')
-  write.table(
-	temperature_diff_main_table,
-	file = file.path(base_path, 'temperature', paste0('differential_effect_',het_class1,' - ',het_class2,'_28-23.tsv')),
-	sep="\t", row.names = F
-  )
-  print(paste0("DEGs for differential temperature response between ", het_class1, " and ", het_class2, ":"))
-  print(
-	limma::decideTests(all_temperature_fit[to_consider_het,]) |>
-	  summary() |>
-	  as.data.frame() |>
-	  dplyr::filter(Var2==paste0(het_class1, ' - ', het_class2)) |>
-	  dplyr::select(Var1, Freq)
-  )
-}
-het_class_differential_temperature_response("Pure", "Wild") # None
-het_class_differential_temperature_response("Hybrid", "Pure")
-# 1 gene has a reduced response in hybrids than pure lines
-# LOC113702219  Coffea arabica putative late blight resistance protein homolog R1A-3
-plot_gene("LOC113702219", directory=file.path(base_path, "temperature", "hybrid-pure"))
-het_class_differential_temperature_response("Hybrid", "Wild") # None
-
-# Consider the impacts of domestication.
-# Assess Pure - Wild for each condition and also averaged across both conditions.
+#het_class_differential_temperature_response <- function(het_class1, het_class2) {
+#  to_consider_het <- !(row.names(all_temperature_fit) %in% unique(unlist(to_exclude_het[c(het_class1, het_class2)])))
+#  temperature_diff_main_table <- limma::topTreat(all_temperature_treat[to_consider_het,], coef=paste0(het_class1, ' - ', het_class2), number=Inf) |>
+#	  tibble::rownames_to_column('GeneID')
+#  write.table(
+#	temperature_diff_main_table,
+#	file = file.path(base_path, 'temperature', paste0('differential_effect_',het_class1,' - ',het_class2,'_28-23.tsv')),
+#	sep="\t", row.names = F
+#  )
+#  print(paste0("DEGs for differential temperature response between ", het_class1, " and ", het_class2, ":"))
+#  print(
+#	limma::decideTests(all_temperature_fit[to_consider_het,]) |>
+#	  summary() |>
+#	  as.data.frame() |>
+#	  dplyr::filter(Var2==paste0(het_class1, ' - ', het_class2)) |>
+#	  dplyr::select(Var1, Freq)
+#  )
+#}
+#het_class_differential_temperature_response("Pure", "Wild") # None
+#het_class_differential_temperature_response("Hybrid", "Pure")
+## 1 gene has a reduced response in hybrids than pure lines
+## LOC113702219  Coffea arabica putative late blight resistance protein homolog R1A-3
+#plot_gene("LOC113702219", directory=file.path(base_path, "temperature", "hybrid-pure"))
+#het_class_differential_temperature_response("Hybrid", "Wild") # None
+#
+## Consider the impacts of domestication.
+## Assess Pure - Wild for each condition and also averaged across both conditions.
 pure_vars <- dplyr::filter(s2c, heterozygosity == "Pure") |> dplyr::pull(variety) |> make.names() |> unique()
 wild_vars <- dplyr::filter(s2c, heterozygosity == "Wild") |> dplyr::pull(variety) |> make.names() |> unique()
 
