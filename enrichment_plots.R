@@ -15,9 +15,9 @@ read_bins <- function(path) {
 }
 
 enrichment_results <- list(
-  #"Pure - Wild" = read_bins(file.path(base_path, "gene_expression_23_28", "domestication", "Pure - Wild_bins.tsv")),
-  #"Pure_23 - Wild_23" = read_bins(file.path(base_path, "gene_expression_23_28", "domestication", "Pure_23 - Wild_23_bins.tsv")),
-  #"Pure_28 - Wild_28" = read_bins(file.path(base_path, "gene_expression_23_28", "domestication", "Pure_28 - Wild_28_bins.tsv")),
+  "Pure - Wild" = read_bins(file.path(base_path, "gene_expression_23_28", "domestication", "Pure - Wild_bins.tsv")),
+  "Pure - Wild 23°C" = read_bins(file.path(base_path, "gene_expression_23_28", "domestication", "Pure_23 - Wild_23_bins.tsv")),
+  "Pure - Wild 28°C" = read_bins(file.path(base_path, "gene_expression_23_28", "domestication", "Pure_28 - Wild_28_bins.tsv")),
   "28°C - 23°C" = read_bins(file.path(base_path, "gene_expression_23_28", "temperature", "main_effect_All_28-23_bins.tsv")),
   #"Pure 28°C - 23°C" = read_bins(file.path(base_path, "gene_expression_23_28", "temperature", "main_effect_Pure_28-23_bins.tsv")),
   #"Hybrid 28°C - 23°C" = read_bins(file.path(base_path, "gene_expression_23_28", "temperature", "main_effect_Hybrid_28-23_bins.tsv")),
@@ -59,7 +59,8 @@ enrichment_results <- enrichment_results |>
   )
 
 plot_groups <- list(
-  "Domestication" = c("Pure - Wild", "Pure_23 - Wild_23", "Pure_28 - Wild_28"),
+  #"Domestication" = c("Pure - Wild", "Pure - Wild 23°C", "Pure - Wild 28°C"),
+  "Domestication" = "Pure - Wild",
   "High Temperature" = c(
 	"28°C - 23°C",
 	"36°C - 25°C, Day 1", "36°C - 25°C, Day 2", "36°C - 25°C, Day 3", "36°C - 25°C, Day 7", "36°C - 25°C, Day 10",
@@ -295,8 +296,9 @@ for (n in seq_along(plot_groups)) {
 			name="DEG frequency",
 			position="top",
 			breaks=round(seq(max(round(min(d$proportion), digits=1)-0.1,-1),min(round(max(d$proportion), digits=1)+0.1,1), by=0.1), digits=1),
-			labels=round(seq(max(round(min(d$proportion), digits=1)-0.1,-1),min(round(max(d$proportion), digits=1)+0.1,1), by=0.1), digits=1)
+			labels=round(seq(max(round(min(d$proportion), digits=1)-0.1,-1),min(round(max(d$proportion), digits=1)+0.1,1), by=0.1), digits=1),
 		) +
+	  	ggplot2::expand_limits(x = c(-0.1, 0.1)) +
 		ggplot2::ylab(ggplot2::element_blank()) +
 		ggplot2::theme(
 			text = ggplot2::element_text(size=15),
@@ -309,7 +311,10 @@ for (n in seq_along(plot_groups)) {
 			legend.direction= "vertical",
 			legend.justification = "left"
 		)
-
+	p <- p + ggplot2::guides(
+	  shape = ggplot2::guide_legend(order=1),
+	  color = ggplot2::guide_legend(order=2)
+	)
 	p_build <- ggplot2::ggplot_build(p)  # build to get dodge positions
 	if (group_name %in% c("High Temperature", "Heat Stress")) {
 	  mapped_positions_day <- p_build$data[[2]] |>

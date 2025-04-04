@@ -9,6 +9,12 @@ ssconvert -I Gnumeric_stf:stf_csvtab -M DEG_28-23.xlsx ./*_28-23.tsv
 libreoffice --headless --convert-to xlsx --infilter="CSV:9,34,76,1,2/2/1/1/1/1/1/2/1/1/2" ./*_bins.tsv
 ssconvert -I Gnumeric_Excel:xlsx -M BINS_28-23.xlsx ./*_bins.xlsx
 
+cd ${BASEDIR}/gene_expression_23_28/domestication
+pwd
+ssconvert -I Gnumeric_stf:stf_csvtab -M DEG_Pure-Wild.xlsx ./*{3,8,d}.tsv
+libreoffice --headless --convert-to xlsx --infilter="CSV:9,34,76,1,2/2/1/1/1/1/1/2/1/1/2" ./*_bins.tsv
+ssconvert -I Gnumeric_Excel:xlsx -M BINS_Pure-Wild.xlsx ./*_bins.xlsx
+
 cd ${BASEDIR}/gene_expression_25_36_42/treat-control
 pwd
 ssconvert -I Gnumeric_stf:stf_csvtab -M DEG_36_42-25.xlsx ./*[26].tsv

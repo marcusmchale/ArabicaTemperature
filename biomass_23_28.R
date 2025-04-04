@@ -87,7 +87,9 @@ traits <- c(
   "root",
   "leaf",
   "stem",
-  "height"
+  "height",
+  "diameter",
+  "internodes"
 )
 
 varieties_anovas <- lapply(traits, plot_trait_boxplot, observations=biomass, directory=base_path, colours=colours_23_28)
@@ -100,5 +102,16 @@ write.table(bind_anovas(temperature_anovas), file=file.path(base_path, "temperat
 heterozygosities_anovas <- lapply(traits, plot_temperature_het_trait, observations=biomass, directory=base_path)
 write.table(bind_anovas(heterozygosities_anovas), file=file.path(base_path, "heterozygosities_pvals.tsv"), sep='\t', row.names=F)
 
+# Adjust model accounting for interaction term in heterozygosity * temperature for height
+biomass_mod <- biomass
+contrasts(biomass_mod$variety) <- contr.sum
+m_height_interaction <- m <- fit_random_het_temp("height", biomass_mod, "*")
+summary(m_height_interaction)
+car::Anova(m_height_interaction, type='III')
+h_em <- emmeans::emmeans(m_height_interaction, ~ temperature|heterozygosity)
+pairs(h_em, adjust="Tukey")
+h2_em <- emmeans::emmeans(m_height_interaction, ~ temperature)
+pairs(h2_em, adjust="Tukey")
 
-
+# The main effect of temperature for height is no longer significant. Prepare summary plot for height with this interaction model
+plot_temperature_het_trait_emmean(trait="height",observations= biomass, directory=base_path)

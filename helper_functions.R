@@ -1,20 +1,21 @@
 trait_title <- list(
-  "biomass" = "Biomass (total)",
-  "root" = "Root biomass",
-  "leaf" = "Leaf biomass",
-  "stem" = "Stem biomass",
-  "diameter" = "Δ Diameter",
-  "height" = "Δ Height",
-  "internodes" = "Δ Internodes",
-  "height.end" = "Height (end)",
-  "height.start" = "Height (start)",
-  "diameter.end" = "Diameter (end)",
-  "diameter.start" = "Diameter (start)",
-  "internodes.start" = "Internodes (start)",
-  "internodes.end" = "Internodes (end)",
-  "A" = "Anet",
-  "Ci" = "Ci",
-  "ETR" = "ETR"
+  "biomass" = bquote("Biomass [total]"),
+  "root" = bquote("Biomass [root]"),
+  "leaf" = bquote("Biomass [leaf]"),
+  "stem" = bquote("Biomass [stem]"),
+  "diameter" = bquote("Delta ~~ Diameter"),
+  "height" = bquote("Delta ~~ Height"),
+  "internodes" = bquote("Delta ~~ Internodes"),
+  "height.end" = bquote("Height [end]"),
+  "height.start" = bquote("Height [start]"),
+  "diameter.end" = bquote("Diameter [end]"),
+  "diameter.start" = bquote("Diameter [start]"),
+  "internodes.start" = bquote("Internodes [start]"),
+  "internodes.end" = bquote("Internodes [end]"),
+  "A" = bquote("A[net]"),
+  "Ci" = bquote("C[i]"),
+  "ETR" = "ETR",
+  "Gs" = bquote("g[s]")
 )
 
 trait_units <- list(
@@ -33,7 +34,8 @@ trait_units <- list(
 	"internodes.end" = "count",
 	"A" = bquote("mu*mol*.m^2*.s^-1"),
 	"Ci" = bquote("mu*mol*.mol^-1"),
-	"ETR" = bquote("mu*mol*.m^2*.s^-1")
+	"ETR" = bquote("mu*mol*.m^2*.s^-1"),
+	"Gs" = bquote("mmol*.m^2*.s^-1")
 )
 
 coalesce <- dplyr::coalesce
@@ -107,7 +109,7 @@ em_to_df <- function(em, trait) {
 }
 
 bracket_data <- function(em, max_value) {
-  pairs(em, adjust="tukey") |>
+  d <- pairs(em, adjust="tukey") |>
   	as.data.frame() |>
   	tidyr::separate_wider_delim(cols=contrast, delim = ' - ', names=c("group1", "group2")) |>
   	dplyr::mutate(
@@ -116,7 +118,17 @@ bracket_data <- function(em, max_value) {
   	) |>
 	dplyr::select(group1, group2, 3, p.value, y.position, label) |>
 	dplyr::filter(p.value <= 0.05)
+  if (nrow(d) > 1) {
+	if (nrow(d) > 2) {
+	  d$y.position <- seq(d$y.position[[1]], d$y.position[[1]] * 1.1, length.out=nrow(d))
+	} else {
+	  d$y.position <- c(d$y.position[[1]], d$y.position[[1]] * 1.05)
+	}
+  }
+  return(d)
 }
+
+
 
 get_het_vars <- function(het_class, observations) {
   observations |>
@@ -142,6 +154,9 @@ plot_trait_boxplot <- function (trait, observations, directory, colours) {
   )
   max_value <- max(observations[[trait]], na.rm=T)
   brackets <- bracket_data(em, max_value)
+  if (nrow(brackets) >= 1) {
+  	max_value <- max(brackets$y.position)
+  }
 
   p <- ggplot2::ggplot(observations, ggplot2::aes(x=temperature, y=.data[[trait]], colour=temperature)) +
 	ggplot2::geom_boxplot() +
@@ -149,10 +164,10 @@ plot_trait_boxplot <- function (trait, observations, directory, colours) {
 	  values = colours
 	) +
 	ggplot2::ylab(parse(text=trait_units[[trait]])) +
-	ggplot2::ggtitle(trait_title[[trait]]) +
+	ggplot2::ggtitle(parse(text=trait_title[[trait]])) +
 	ggplot2::xlab("") +
 	ggplot2::theme(legend.position = 'none') +
-	ggplot2::ylim(NA, max_value*1.1)
+	ggplot2::ylim(NA, max_value)
   if ('variety' %in% colnames(observations)) {
 	p <- p + ggplot2::facet_wrap(~variety)
   }
@@ -161,8 +176,8 @@ plot_trait_boxplot <- function (trait, observations, directory, colours) {
   return(data.frame(trait=trait, car::Anova(m, type=2)))
 }
 
-plot_temperature_trait <- function(trait, observations, directory) {
-  m <- fit_temp_var(trait, observations, type="+")
+plot_temperature_trait <- function(trait, observations, directory, type="+") {
+  m <- fit_temp_var(trait, observations, type=type)
   em <- emmeans::emmeans(m, ~ temperature)
   df <- em_to_df(em, trait)
   brackets <- bracket_data(em, max(df$upper.CL))
@@ -172,7 +187,7 @@ plot_temperature_trait <- function(trait, observations, directory) {
   ) +
   	ggplot2::geom_errorbar() +
   	ggplot2::ylab(parse(text=trait_units[[trait]])) +
-	ggplot2::ggtitle(trait_title[[trait]]) +
+	ggplot2::ggtitle(parse(text=trait_title[[trait]])) +
   	ggplot2::theme(legend.position='none') +
   	ggplot2::xlab(ggplot2::element_blank()) +
   	ggplot2::scale_color_manual(
@@ -203,7 +218,7 @@ plot_temperature_het_trait <- function(trait, observations, directory) {
   	ggplot2::geom_errorbar() +
 	ggplot2::facet_wrap(~heterozygosity) +
   	ggplot2::ylab(parse(text=trait_units[[trait]])) +
-	ggplot2::ggtitle(trait_title[[trait]]) +
+	ggplot2::ggtitle(parse(text=trait_title[[trait]])) +
   	ggplot2::theme(legend.position='none') +
   	ggplot2::xlab(ggplot2::element_blank()) +
   	ggplot2::scale_color_manual(
@@ -211,5 +226,27 @@ plot_temperature_het_trait <- function(trait, observations, directory) {
   	) +
   	ggpubr::stat_pvalue_manual(brackets, label='label', inherit.aes = F)
   ggplot2::ggsave(file.path(base_path, paste0(trait, "_temperature_het.png")), width=4, height=4, p)
+  return(data.frame(trait=trait, car::Anova(m, type=2)))
+}
+
+plot_temperature_het_trait_emmean <- function(trait, observations, directory) {
+  m <- fit_random_het_temp(trait, observations, "*")
+  em <- emmeans::emmeans(m, ~ temperature)
+  df <- em_to_df(em, trait)
+  brackets <- bracket_data(em, max(df$upper.CL))
+  p <- ggplot2::ggplot(
+  	df,
+  	ggplot2::aes(x=temperature, y=emmean, ymin=lower.CL, ymax=upper.CL, colour=temperature)
+  ) +
+  	ggplot2::geom_errorbar() +
+  	ggplot2::ylab(parse(text=trait_units[[trait]])) +
+	ggplot2::ggtitle(parse(text=trait_title[[trait]])) +
+  	ggplot2::theme(legend.position='none') +
+  	ggplot2::xlab(ggplot2::element_blank()) +
+  	ggplot2::scale_color_manual(
+		values = colours_23_28
+  	) +
+  	ggpubr::stat_pvalue_manual(brackets, label='label', inherit.aes = F)
+  ggplot2::ggsave(file.path(directory, paste0(trait, "_temperature_het_emmean.png")), width=2, height=4, p)
   return(data.frame(trait=trait, car::Anova(m, type=2)))
 }

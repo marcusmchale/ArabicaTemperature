@@ -110,11 +110,14 @@ plot_gene <- function(gene_id, directory) {
 		values = colours_23_28
   	) +
 	ggplot2::geom_boxplot() +
+	ggplot2::xlab(ggplot2::element_blank()) +
 	ggplot2::ylab("log2(cpm + 1)") +
 	ggplot2::ggtitle(gene_id) +
 	ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 45, hjust=1))
   ggplot2::ggsave(p, filename=filepath, height=4, width=6)
 }
+
+plot_gene("LOC113716658", directory=file.path(base_path, 'temperature'))
 
 model <- ~ 0 + group
 design <- model.matrix(model, s2c)
@@ -260,6 +263,9 @@ print("DEGs for main effect of temperature across all varieties:")
 temperature_main_table <- limma::topTreat(all_temperature_treat[to_consider,], coef="Temperature", number=Inf) |>
 	  tibble::rownames_to_column('GeneID')
 write.table(temperature_main_table, file = file.path(base_path, 'temperature', 'main_effect_All_28-23.tsv'), sep="\t", row.names = F)
+
+pif4 <- c("LOC113698616","LOC113701631")
+pif4 %in% to_exclude
 
 # For the heterozygosity specific temperature effects
 # remove genes from consideration where the effect of temperature for varieties of that class
@@ -455,8 +461,8 @@ get_heterosis_candidates <- function(coef_group) {
   print(paste0("Heterosis candidates for ", coef_group, " condition:", length(heterosis_candidates)))
   return(heterosis_candidates)
 }
-heterosis_candidates <- sapply(names(heterosis_coef_groups), get_heterosis_candidates)
 
+heterosis_candidates <- sapply(names(heterosis_coef_groups), get_heterosis_candidates)
 heterosis_average_qval <- heterosis_treat$p.value[heterosis_candidates$average, ][, heterosis_coef_groups$average] |>
   apply( 2, p.adjust) |>
   as.data.frame() |>
@@ -477,6 +483,14 @@ heterosis_28_qval <- heterosis_treat$p.value[heterosis_candidates$`28°C`, ][, h
   dplyr::filter_all(dplyr::all_vars(. <= alpha))
 lapply(row.names(heterosis_28_qval), plot_gene, directory=file.path(base_path, 'heterosis'))
 # A single gene LOC113723671 (uncharacterised)
+
+# look at the SAUR genes
+# saur 36-like
+plot_gene("LOC113703355", directory=file.path(base_path, 'domestication'))
+# SAUR78-like LOC113695689
+plot_gene("LOC113695689", directory=file.path(base_path, 'domestication'))
+# SAUR50-like LOC113689999),
+plot_gene("LOC113689999", directory=file.path(base_path, 'domestication'))
 
 sink(NULL, type="message")
 sink(NULL, type="output")

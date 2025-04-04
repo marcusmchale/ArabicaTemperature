@@ -75,6 +75,7 @@ dge_list <- edgeR::DGEList(
 dge_list <- dge_list[edgeR::filterByExpr(dge_list), ] |>
   edgeR::calcNormFactors()
 
+
 cpm <- as.data.frame(edgeR::cpm(dge_list$counts)) |>
   setNames(dge_list$samples$sample) |>
   tibble::rownames_to_column("GeneID")
@@ -113,6 +114,91 @@ group_result <- function(group) {
   write.table(result, file = file.path(base_path, 'treat-control', paste0(group,'.tsv')), sep="\t", row.names = F)
 }
 lapply(treatment_groups, group_result)
+
+# derive the set of genes that are differentially expressed across all contrasts in the same direction
+# calculate the mean logFC for writing to annotations file used to interpret heatmap
+get_dir <- function(coef, direction) {
+  if (direction == 'up') {
+  	limma::topTreat(contrast_group_fit, number=Inf, coef=coef, p.value=alpha) |>
+  		dplyr::filter(logFC > 0)
+  } else if (direction == 'down') {
+	limma::topTreat(contrast_group_fit, number=Inf, coef=coef, p.value=alpha) |>
+  		dplyr::filter(logFC < 0)
+  }
+}
+merge_by_gene <- function(df1, df2) {
+  if (!('GeneID' %in% colnames(df1))) {
+	df1 <- df1 |> tibble::rownames_to_column('GeneID') |>
+	  dplyr::select('GeneID', 'logFC')
+  }
+  df2 <- df2 |> tibble::rownames_to_column('GeneID') |>
+	  dplyr::select('GeneID', 'logFC')
+  df1 |>
+	  dplyr::inner_join(df2, by='GeneID')
+}
+
+up_all_treatment_groups <- Reduce(merge_by_gene, lapply(treatment_groups, get_dir, direction='up')) |>
+  dplyr::mutate(logFC = rowMeans(dplyr::across(dplyr::matches('logFC')))) |>
+  dplyr::select(GeneID, logFC)
+down_all_treatment_groups <- Reduce(merge_by_gene, lapply(treatment_groups, get_dir, direction='down')) |>
+  dplyr::mutate(logFC = rowMeans(dplyr::across(dplyr::matches('logFC')))) |>
+  dplyr::select(GeneID, logFC)
+deg_all_treatment_groups <- rbind(up_all_treatment_groups, down_all_treatment_groups)
+write.table(deg_all_treatment_groups, file = file.path(base_path, 'treat-control', paste0('all_same_direction','.tsv')), sep="\t", row.names = F)
+
+writeLines(up_all_treatment_groups$GeneID, file.path(base_path, 'treat-control', paste0('all_up','.txt')))
+writeLines(down_all_treatment_groups$GeneID, file.path(base_path, 'treat-control', paste0('all_down','.txt')))
+writeLines(row.names(contrast_group_fit), file.path(base_path, 'treat-control', paste0('background','.txt')))
+
+# conversely find those genes that differ in their direction at any timepoint
+up_any_treatment_group <- lapply(treatment_groups, get_dir, direction='up') |>
+  lapply(tibble::rownames_to_column, var='GeneID') |>
+  setNames(treatment_groups) |>
+  dplyr::bind_rows(.id='group') |>
+  dplyr::select(group, GeneID, logFC)
+down_any_treatment_group <- lapply(treatment_groups, get_dir, direction='down') |>
+  lapply(tibble::rownames_to_column, var='GeneID') |>
+  setNames(treatment_groups) |>
+  dplyr::bind_rows(.id='group') |>
+  dplyr::select(group, GeneID, logFC)
+diff_any_treatment_group <- dplyr::bind_rows(up_any_treatment_group, down_any_treatment_group) |>
+  dplyr::mutate(
+	time = stringr::str_extract(group, '[0-9]{1,2}\\.[0-9]'),
+	temperature = paste0('T', substr(group, nchar(group)-1, nchar(group)))
+  ) |>
+  dplyr::select(-group) |>
+  tidyr::pivot_wider(values_from=logFC, names_from=temperature) |>
+  dplyr::filter(!is.na(T36) & !is.na(T42)) |>
+  dplyr::filter(sign(T36) != sign(T42)) |>
+  dplyr::
+
+writeLines(diff_any_treatment_group$GeneID, file.path(base_path, 'treat-control', paste0('diff_rel_control','.txt')))
+
+groups_36 <- treatment_groups[grepl('36', treatment_groups)]
+up_all_36_groups <- Reduce(merge_by_gene, lapply(groups_36, get_dir, direction='up')) |>
+  dplyr::mutate(logFC = rowMeans(dplyr::across(dplyr::matches('logFC')))) |>
+  dplyr::select(GeneID, logFC)
+down_all_36_groups <- Reduce(merge_by_gene, lapply(groups_36, get_dir, direction='down')) |>
+  dplyr::mutate(logFC = rowMeans(dplyr::across(dplyr::matches('logFC')))) |>
+  dplyr::select(GeneID, logFC)
+deg_all_36_groups <- rbind(up_all_36_groups, down_all_36_groups)
+write.table(deg_all_36_groups, file = file.path(base_path, 'treat-control', paste0('all_same_direction_36','.tsv')), sep="\t", row.names = F)
+
+writeLines(up_all_36_groups$GeneID, file.path(base_path, 'treat-control', paste0('all_up_36','.txt')))
+writeLines(down_all_36_groups$GeneID, file.path(base_path, 'treat-control', paste0('all_down_36','.txt')))
+
+groups_42 <- treatment_groups[grepl('42', treatment_groups)]
+up_all_42_groups <- Reduce(merge_by_gene, lapply(groups_42, get_dir, direction='up')) |>
+  dplyr::mutate(logFC = rowMeans(dplyr::across(dplyr::matches('logFC')))) |>
+  dplyr::select(GeneID, logFC)
+down_all_42_groups <- Reduce(merge_by_gene, lapply(groups_42, get_dir, direction='down')) |>
+  dplyr::mutate(logFC = rowMeans(dplyr::across(dplyr::matches('logFC')))) |>
+  dplyr::select(GeneID, logFC)
+deg_all_42_groups <- rbind(up_all_42_groups, down_all_42_groups)
+write.table(deg_all_42_groups, file = file.path(base_path, 'treat-control', paste0('all_same_direction_42','.tsv')), sep="\t", row.names = F)
+
+writeLines(up_all_42_groups$GeneID, file.path(base_path, 'treat-control', paste0('all_up_42','.txt')))
+writeLines(down_all_42_groups$GeneID, file.path(base_path, 'treat-control', paste0('all_down_42','.txt')))
 
 # write fold changes for clustering analysis
 # Note this was initially performed then removed due to the strong influence of H6 on clustering,
