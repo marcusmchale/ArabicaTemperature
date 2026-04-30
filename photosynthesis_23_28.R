@@ -51,3 +51,8 @@ plot_temperature_trait(trait = "Gs", observations=photosynthesis_23_28, director
 heterozygosities_anovas <- lapply(traits, plot_temperature_het_trait, observations=photosynthesis_23_28, directory=base_path)
 write.table(bind_anovas(heterozygosities_anovas), file=file.path(base_path, "heterozygosities_pvals.tsv"), sep='\t', row.names=F)
 
+# consider any evidence for heterosis in the temperature response.
+lapply(traits, assess_trait_for_heterosis, observations=photosynthesis_23_28, directory=base_path)
+# there is a difference in the temperature response within Family A between hybrid and wild for "A", "ETR" and "Gs"
+
+lapply(traits, assess_trait_for_heterosis_mixed, observations=photosynthesis_23_28, directory=base_path)

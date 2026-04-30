@@ -100,7 +100,7 @@ for (n in seq_along(plot_groups)) {
 	dplyr::mutate(
 	  proportion = count/detected,
 	  proportion = dplyr::if_else(direction == "down", proportion * -1,  proportion),
-	  bias_direction = factor(bias_direction, levels= c("Up", "None", "Down")),
+	  trend_direction = factor(trend_direction, levels= c("Up", "None", "Down")),
 	  enriched = as.logical(enriched),
 	  contrast = factor(contrast, levels=contrast_names),
 	  contrast_fill = factor(ifelse(enriched, levels(contrast)[contrast], NA), levels = levels(contrast)),
@@ -209,12 +209,12 @@ for (n in seq_along(plot_groups)) {
 		  ggplot2::aes(
 			label = paste0(
 			  ifelse(
-				  bias_direction == "Down" & direction == "down",
+				  trend_direction == "Down" & direction == "down",
 				  paste0(intToUtf8(9664)),
 				  ""
 				),
 				ifelse(
-				  bias_direction == "Up" & direction == "up",
+				  trend_direction == "Up" & direction == "up",
 				  paste0(intToUtf8(9654)),
 				  ""
 				)
@@ -320,9 +320,9 @@ for (n in seq_along(plot_groups)) {
 	  mapped_positions_day <- p_build$data[[2]] |>
 		dplyr::left_join(p_build$data[[1]][, c('PANEL','group', 'x', 'y')], by=c("PANEL", "group"))
 	  p_build$data[[2]]$y <- mapped_positions_day$y.y
-	  mapped_positions_bias <- p_build$data[[3]] |>
+	  mapped_positions_trend <- p_build$data[[3]] |>
 		dplyr::left_join(p_build$data[[1]][, c('PANEL','group', 'x', 'y')], by=c("PANEL", "group"))
-	  p_build$data[[3]]$y <- mapped_positions_bias$y.y + 0.3
+	  p_build$data[[3]]$y <- mapped_positions_trend$y.y + 0.3
 	} else if (group_name %in% c("Clusters")) {
 	  mapped_positions_cluster <- p_build$data[[2]] |>
 		dplyr::left_join(p_build$data[[1]][, c('PANEL','group', 'x', 'y')], by=c("PANEL", "group"))
@@ -345,21 +345,21 @@ for (n in seq_along(plot_groups)) {
   }
   # just enriched top-level bins
   top_level_enriched <- dplyr::filter(enrichment, !grepl(".",bin_code, fixed=T)) |>
-	droplevels(except=c("bias_direction", "contrast_fill"))
+	droplevels(except=c("trend_direction", "contrast_fill"))
   plot_bins(top_level_enriched, group_name, "_top_level_bins")
 
   second_level_enriched <- dplyr::filter(enrichment, !lengths(regmatches(bin_code, gregexpr("\\.", bin_code))) > 1) |>
-  	droplevels(except=c("bias_direction", "contrast_fill"))
+  	droplevels(except=c("trend_direction", "contrast_fill"))
    plot_bins(second_level_enriched, group_name, "_second_level_bins")
 
   d_all <- enrichment |>
-		droplevels(except=c("bias_direction", "contrast_fill")) |>
+		droplevels(except=c("trend_direction", "contrast_fill")) |>
 		dplyr::filter(!is.na(contrast))
   plot_bins(d_all, group_name, "_all")
 
   #primary_bins_to_plot_enrichment <- unique(enrichment$primary_bin)
   #for (b in primary_bins_to_plot_enrichment) {
-#	d <- droplevels(enrichment[enrichment$primary_bin==b,], except=c("bias_direction", "contrast_fill")) |>
+#	d <- droplevels(enrichment[enrichment$primary_bin==b,], except=c("trend_direction", "contrast_fill")) |>
 #	  dplyr::filter(!is.na(contrast))
 #	plot_bins(d, group_name, b)
   #}

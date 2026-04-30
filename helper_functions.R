@@ -52,6 +52,7 @@ bind_anovas <- function(anova_list) {
   tidyr::pivot_wider(values_from = p.val, names_from=term)
 }
 
+
 fit_temp <- function(trait, observations) {
   if (trait_units[[trait]] == "count") {
 	m <- glm(
@@ -62,6 +63,22 @@ fit_temp <- function(trait, observations) {
   } else {
 	m <- lm(
 	  as.formula(paste(trait, "~", "temperature")),
+	  observations
+	)
+  }
+  return(m)
+}
+
+fit_group <- function(trait, observations) {
+  if (trait_units[[trait]] == "count") {
+	m <- glm(
+	  as.formula(paste(trait, "~", "group")),
+	  observations,
+	  family="poisson"
+	)
+  } else {
+	m <- lm(
+	  as.formula(paste(trait, "~", "group")),
 	  observations
 	)
   }
@@ -249,4 +266,140 @@ plot_temperature_het_trait_emmean <- function(trait, observations, directory) {
   	ggpubr::stat_pvalue_manual(brackets, label='label', inherit.aes = F)
   ggplot2::ggsave(file.path(directory, paste0(trait, "_temperature_het_emmean.png")), width=2, height=4, p)
   return(data.frame(trait=trait, car::Anova(m, type=2)))
+}
+
+variety_from_fam_het <- function(family_name, heterozygosity_class, var_details) {
+  var_details |>
+	dplyr::filter(family == family_name, heterozygosity == heterozygosity_class) |>
+	dplyr::pull(variety) |>
+	unique() |>
+	as.character()
+}
+
+assess_trait_for_heterosis <- function(trait, observations, directory) {
+  m <- fit_temp_var(trait, observations)
+  em <- emmeans::emmeans(m, ~ temperature * variety)
+
+  true_names <- rownames(em@grid)
+  varieties <- levels(observations$variety)
+
+  effect_contrasts <- coef(pairs(em, by="variety", reverse=TRUE))
+  colnames(effect_contrasts)[(ncol(effect_contrasts)-length(varieties)+1):ncol(effect_contrasts)] <- varieties
+  effect_contrasts_list <- lapply(varieties, function(var) {
+	l <- setNames(effect_contrasts[,var], as.character(true_names))
+  })
+  names(effect_contrasts_list) <- varieties
+  em2 <- summary(emmeans::contrast(em, method=effect_contrasts_list), infer=T, level=alpha)
+  df <- em_to_df(em2, trait) |>
+	dplyr::rename(variety=contrast) |>
+	dplyr::left_join(dplyr::distinct(observations[,c("variety", "family", "heterozygosity")]), by="variety")
+
+  contrast_heterosis <- list(
+	"Family A: Hybrid - Wild" = effect_contrasts[,variety_from_fam_het("A", "Hybrid", observations)] - effect_contrasts[,variety_from_fam_het("A", "Wild", observations)],
+	"Family A: Hybrid - Pure" = effect_contrasts[,variety_from_fam_het("A", "Hybrid", observations)] - effect_contrasts[,variety_from_fam_het("A", "Pure", observations)],
+	"Family B: Hybrid - Wild" = effect_contrasts[,variety_from_fam_het("B", "Hybrid", observations)] - effect_contrasts[,variety_from_fam_het("B", "Wild", observations)],
+	"Family B: Hybrid - Pure" = effect_contrasts[,variety_from_fam_het("B", "Hybrid", observations)] - effect_contrasts[,variety_from_fam_het("B", "Pure", observations)],
+	"Family C: Hybrid - Wild" = effect_contrasts[,variety_from_fam_het("C", "Hybrid", observations)] - effect_contrasts[,variety_from_fam_het("C", "Wild", observations)],
+	"Family C: Hybrid - Pure" = effect_contrasts[,variety_from_fam_het("C", "Hybrid", observations)] - effect_contrasts[,variety_from_fam_het("C", "Pure", observations)]
+  )
+  true_names <- rownames(em@grid)
+  contrast_heterosis_named <- lapply(contrast_heterosis, function(x) {
+	names(x) <- as.character(true_names)      # assign true names
+	x
+  })
+  em3 <- summary(emmeans::contrast(em, method=contrast_heterosis_named, adjust="mvt"), level=alpha)
+  max_value <- max(df$upper.CL)
+
+  brackets <- as.data.frame(em3) |>
+	tidyr::separate_wider_delim(cols=contrast, delim=': ', names=c("family", "contrast")) |>
+	tidyr::separate_wider_delim(cols=contrast, delim = ' - ', names=c("group1", "group2")) |>
+	dplyr::mutate(
+	  family = substr(family,8,8),
+	  y.position=max_value * 1.05,
+	  label=to_signif(p.value),
+	) |>
+	dplyr::select(family, group1, group2, 3, p.value, y.position, label) |>
+	dplyr::filter(p.value <= 0.05)
+  if (nrow(brackets) > 1) {
+	if (nrow(brackets) > 2) {
+	  brackets$y.position <- seq(brackets$y.position[[1]], brackets$y.position[[1]] * 1.1, length.out=nrow(brackets))
+	} else {
+	  brackets$y.position <- c(brackets$y.position[[1]], brackets$y.position[[1]] * 1.05)
+	}
+  }
+  p <- ggplot2::ggplot(
+  	df,
+  	ggplot2::aes(x=heterozygosity, y=estimate, ymin=lower.CL, ymax=upper.CL)
+  ) +
+  	ggplot2::geom_errorbar() +
+	ggplot2::facet_wrap(~family) +
+  	ggplot2::ylab(parse(text=trait_units[[trait]])) +
+	ggplot2::ggtitle(parse(text=trait_title[[trait]])) +
+  	ggplot2::theme(legend.position='none') +
+  	ggplot2::xlab(ggplot2::element_blank()) +
+	ggplot2::theme(axis.text.x=ggplot2::element_text(angle=45, vjust=1, hjust=1)) +
+	ggpubr::stat_pvalue_manual(brackets, label='label', inherit.aes = F)
+  ggplot2::ggsave(file.path(directory, paste0(trait, "_temperature_effects.png")), width=2.2, height=4, p)
+  brackets
+}
+
+assess_trait_for_heterosis_mixed <- function(trait, observations, directory) {
+  m <- fit_random_het_temp(trait, observations, "*")
+  em <- emmeans::emmeans(m, ~ temperature * heterozygosity)
+
+  true_names <- rownames(em@grid)
+  heterozygosities <- levels(observations$heterozygosity)
+
+  effect_contrasts <- coef(pairs(em, by="heterozygosity", reverse=TRUE))
+  colnames(effect_contrasts)[(ncol(effect_contrasts)-length(heterozygosities)+1):ncol(effect_contrasts)] <- heterozygosities
+  effect_contrasts_list <- lapply(heterozygosities, function(het) {
+	l <- setNames(effect_contrasts[,het], as.character(true_names))
+  })
+  names(effect_contrasts_list) <- heterozygosities
+  em2 <- summary(emmeans::contrast(em, method=effect_contrasts_list), infer=T, level=alpha)
+  df <- em_to_df(em2, trait) |>
+	dplyr::rename(heterozygosity=contrast) |>
+	dplyr::mutate(heterozygosity=factor(heterozygosity, levels = heterozygosities))
+
+  contrast_heterosis <- list(
+	"Hybrid - Wild" = effect_contrasts[,"Hybrid"] - effect_contrasts[,"Wild"],
+	"Hybrid - Pure" = effect_contrasts[,"Hybrid"] - effect_contrasts[,"Pure"]
+  )
+  true_names <- rownames(em@grid)
+  contrast_heterosis_named <- lapply(contrast_heterosis, function(x) {
+	names(x) <- as.character(true_names)      # assign true names
+	x
+  })
+
+  em3 <- summary(emmeans::contrast(em, method=contrast_heterosis_named, adjust="mvt"), level=alpha)
+  max_value <- max(df$upper.CL)
+
+  brackets <- as.data.frame(em3) |>
+	tidyr::separate_wider_delim(cols=contrast, delim = ' - ', names=c("group1", "group2")) |>
+	dplyr::mutate(
+	  y.position=max_value * 1.05,
+	  label=to_signif(p.value),
+	) |>
+	dplyr::select(group1, group2, 3, p.value, y.position, label) |>
+	dplyr::filter(p.value <= 0.05)
+  if (nrow(brackets) > 1) {
+	if (nrow(brackets) > 2) {
+	  brackets$y.position <- seq(brackets$y.position[[1]], brackets$y.position[[1]] * 1.1, length.out=nrow(brackets))
+	} else {
+	  brackets$y.position <- c(brackets$y.position[[1]], brackets$y.position[[1]] * 1.05)
+	}
+  }
+  p <- ggplot2::ggplot(
+  	df,
+  	ggplot2::aes(x=heterozygosity, y=estimate, ymin=lower.CL, ymax=upper.CL)
+  ) +
+  	ggplot2::geom_errorbar() +
+  	ggplot2::ylab(parse(text=trait_units[[trait]])) +
+	ggplot2::ggtitle(parse(text=trait_title[[trait]])) +
+  	ggplot2::theme(legend.position='none') +
+  	ggplot2::xlab(ggplot2::element_blank()) +
+	ggplot2::theme(axis.text.x=ggplot2::element_text(angle=45, vjust=1, hjust=1)) +
+	ggpubr::stat_pvalue_manual(brackets, label='label', inherit.aes = F)
+  ggplot2::ggsave(file.path(directory, paste0(trait, "_temperature_effects_mixed_model.png")), width=2.2, height=4, p)
+  brackets
 }

@@ -113,5 +113,9 @@ pairs(h_em, adjust="Tukey")
 h2_em <- emmeans::emmeans(m_height_interaction, ~ temperature)
 pairs(h2_em, adjust="Tukey")
 
-# The main effect of temperature for height is no longer significant. Prepare summary plot for height with this interaction model
+# Replace the figure for estimated effect of height with the estimates from this mixed model.
 plot_temperature_het_trait_emmean(trait="height",observations= biomass, directory=base_path)
+
+# consider any evidence for heterosis in the temperature response.
+lapply(traits, assess_trait_for_heterosis, observations=biomass, directory=base_path)
+lapply(traits, assess_trait_for_heterosis_mixed, observations=biomass, directory=base_path)
