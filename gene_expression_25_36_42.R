@@ -4,8 +4,10 @@
 # Created on: 19/11/2024
 source("configuration.R")
 
+alt_base_path <- file.path('output', "gene_expression_25_36_42")
 base_path <- file.path('output', "gene_expression_25_36_42")
-qc_path <- file.path(base_path, 'qc')
+dir.create(file.path(base_path), showWarnings = F)
+qc_path <- file.path(alt_base_path, 'qc')
 outputfile <- file(file.path(base_path, 'output.txt'))
 msgfile <- file(file.path(base_path, 'msg.txt'), open='a')
 sink(file=outputfile, type='output', append=TRUE, split=TRUE)
@@ -17,8 +19,9 @@ makeContrasts <- limma::makeContrasts
 
 outliers <- scan(file.path(qc_path, 'outliers.txt'), what=character())
 
-s2c <- read.table(file.path('samples/bio_samples_25_36_42.csv'), sep=',', header=T, stringsAsFactors = F) |>
+s2c <- read.table(file.path('samples/bio_samples_25_36_42_with_plant.csv'), sep=',', header=T, stringsAsFactors = F) |>
   dplyr::mutate(
+    plant = factor(plant, levels=unique(plant)),
 	sample = factor(sample, levels = unique(sample)),
 	temperature = factor(temperature, levels=c("25°C", "36°C", "42°C")),
 	day.hour = paste(day, hour, sep="."),
@@ -91,7 +94,12 @@ write.table(
 
 model <- ~ 0 + group
 design <- model.matrix(model, s2c)
-fit <- edgeR::voomLmFit(dge_list, design)
+#account for repeated measurements from the same plant
+v <- limma::voom(dge_list, design)
+corfit <- limma::duplicateCorrelation(v, design, block = s2c$plant)
+# correlation is weak but not nothing, 0.17
+# account for this in fitting the model
+fit <- limma::lmFit(v, design, block=s2c$plant, correlation=corfit$consensus)
 fit <- limma::eBayes(fit)
 
 # Set up the desired contrasts
@@ -169,8 +177,7 @@ diff_any_treatment_group <- dplyr::bind_rows(up_any_treatment_group, down_any_tr
   dplyr::select(-group) |>
   tidyr::pivot_wider(values_from=logFC, names_from=temperature) |>
   dplyr::filter(!is.na(T36) & !is.na(T42)) |>
-  dplyr::filter(sign(T36) != sign(T42)) |>
-  dplyr::
+  dplyr::filter(sign(T36) != sign(T42))
 
 writeLines(diff_any_treatment_group$GeneID, file.path(base_path, 'treat-control', paste0('diff_rel_control','.txt')))
 
@@ -283,5 +290,3 @@ lapply(paired_times, temperature_each_time_result)
 
 sink(NULL, type="message")
 sink(NULL, type="output")
-
-

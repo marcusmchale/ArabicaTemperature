@@ -86,7 +86,7 @@ n_genes_plot <- ggplot2::ggplot(
   ggplot2::ggtitle(paste0('Number of genes detected (count > ',	detection_threshold,')')) +
   ggplot2::xlab('Library') +
   ggplot2::ylab('Detected') +
-  ggplot2::labs(fill = 'day.hour', shape = 'temperature', size = ggplot2::element_blank()) +
+  ggplot2::labs(fill = 'day.hour', shape = 'temperature', size = "none") +
   ggplot2::guides(fill = ggplot2::guide_legend(override.aes=list(shape=22)))+
   ggplot2::theme(
 	axis.text= ggplot2::element_text(angle=45, hjust=1),
@@ -118,7 +118,7 @@ rRNA_plot <- ggplot2::ggplot(
   ggplot2::ggtitle(paste0('Percent rRNA')) +
   ggplot2::xlab('Library') +
   ggplot2::ylab('Percent') +
-  ggplot2::labs(fill = 'day.hour', shape = 'temperature', size = ggplot2::element_blank()) +
+  ggplot2::labs(fill = 'day.hour', shape = 'temperature', size = "none") +
   ggplot2::guides(fill = ggplot2::guide_legend(override.aes=list(shape=22)))+
   ggplot2::theme(
 	axis.text= ggplot2::element_text(angle=45, hjust=1),

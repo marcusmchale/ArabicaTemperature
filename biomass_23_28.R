@@ -1,10 +1,7 @@
-# install.packages("car")
-# install.packages("emmeans")
-# install.packages("tidyverse")
 source("configuration.R")
 source("helper_functions.R")
 base_path <- "output/biomass_23_28"
-dir.create(file.path(base_path), showWarnings = F)
+dir.create(file.path(base_path), recursive=TRUE)
 
 samples <- read.table("samples/samples_23_28.csv", header=T, sep=",", stringsAsFactors = F) |>
   dplyr::select(variety, family, heterozygosity, maternal, paternal, pedigree) |>

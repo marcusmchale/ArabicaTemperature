@@ -1,3 +1,6 @@
+library(rlang)  #ggpubr needs to fix this but for now we just load it
+
+
 trait_title <- list(
   "biomass" = bquote("Biomass [total]"),
   "root" = bquote("Biomass [root]"),

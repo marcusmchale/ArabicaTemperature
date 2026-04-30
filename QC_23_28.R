@@ -23,7 +23,8 @@ s2c <- read.table(file.path('samples/samples_23_28.csv'), sep=',', header=T, str
   dplyr::distinct() |>
   dplyr::arrange(family, heterozygosity) |>
   dplyr::mutate(
-	variety = factor(variety, levels=unique(variety))
+	variety = factor(variety, levels=unique(variety)),
+	temperature = factor(temperature, levels=unique(temperature))
   )
 write.table(s2c, file=file.path('samples/bio_samples_23_28.csv'), sep=',', row.names=F)
 
@@ -86,7 +87,7 @@ n_genes_plot <- ggplot2::ggplot(
   ggplot2::ggtitle(paste0('Number of genes detected (count > ',	detection_threshold,')')) +
   ggplot2::xlab('Library') +
   ggplot2::ylab('Detected') +
-  ggplot2::labs(fill = 'variety', shape = 'temperature', size = ggplot2::element_blank()) +
+  ggplot2::labs(fill = 'variety', shape = 'temperature', size = "none") +
   ggplot2::guides(fill = ggplot2::guide_legend(override.aes=list(shape=22)))+
   ggplot2::theme(
 	axis.text= ggplot2::element_text(angle=45, hjust=1),
@@ -119,7 +120,7 @@ rRNA_plot <- ggplot2::ggplot(
   ggplot2::ggtitle(paste0('Percent rRNA')) +
   ggplot2::xlab('Library') +
   ggplot2::ylab('Percent') +
-  ggplot2::labs(fill = 'variety', shape = 'temperature', size = ggplot2::element_blank()) +
+  ggplot2::labs(fill = 'variety', shape = 'temperature', size = "none") +
   ggplot2::guides(fill = ggplot2::guide_legend(override.aes=list(shape=22)))+
   ggplot2::theme(
 	axis.text= ggplot2::element_text(angle=45, hjust=1),

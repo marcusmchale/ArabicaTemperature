@@ -4,3 +4,7 @@
 /venv/
 /figures/
 /publication/
+/.idea/
+/renv/
+.Rprofile
+renv.lock

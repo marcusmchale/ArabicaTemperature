@@ -1,6 +1,3 @@
-# install.packages("car")
-# install.packages("emmeans")
-# install.packages("tidyverse")
 source("configuration.R")
 source("helper_functions.R")
 base_path <- "output/photosynthesis_25_36_42"
