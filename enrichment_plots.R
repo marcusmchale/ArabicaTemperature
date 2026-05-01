@@ -37,14 +37,14 @@ enrichment_results <- list(
   "42°C - 36°C, Day 2 ZT 3" = read_bins(file.path(base_path, "gene_expression_25_36_42", "42-36", "2.3_bins.tsv")),
   "42°C - 36°C, Day 3 ZT 3" = read_bins(file.path(base_path, "gene_expression_25_36_42", "42-36", "3.3_bins.tsv")),
   "42°C - 36°C, Day 7 ZT 3" = read_bins(file.path(base_path, "gene_expression_25_36_42", "42-36", "7.3_bins.tsv")),
-  "42°C - 36°C, Day 10 ZT 3" = read_bins(file.path(base_path, "gene_expression_25_36_42", "42-36", "10.3_bins.tsv")),
-  "36°C Cluster C0" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "36°C", "c0_bins.tsv")),
-  "36°C Cluster C1" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "36°C", "c1_bins.tsv")),
-  "36°C Cluster C2" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "36°C", "c2_bins.tsv")),
-  "36°C Cluster C3" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "36°C", "c3_bins.tsv")),
-  "36°C Cluster C4" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "36°C", "c4_bins.tsv")),
-  "42°C Cluster C0" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "42°C", "c0_bins.tsv")),
-  "42°C Cluster C1" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "42°C", "c1_bins.tsv"))
+  "42°C - 36°C, Day 10 ZT 3" = read_bins(file.path(base_path, "gene_expression_25_36_42", "42-36", "10.3_bins.tsv"))
+  #"36°C Cluster C0" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "36°C", "c0_bins.tsv")),
+  #"36°C Cluster C1" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "36°C", "c1_bins.tsv")),
+  #"36°C Cluster C2" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "36°C", "c2_bins.tsv")),
+  #"36°C Cluster C3" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "36°C", "c3_bins.tsv")),
+  #"36°C Cluster C4" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "36°C", "c4_bins.tsv")),
+  #"42°C Cluster C0" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "42°C", "c0_bins.tsv")),
+  #"42°C Cluster C1" = read_bins(file.path(base_path, "gene_expression_25_36_42", "clust_output_H3", "42°C", "c1_bins.tsv"))
 ) |>
   dplyr::bind_rows(.id = "contrast")
 
@@ -79,16 +79,16 @@ plot_groups <- list(
 	"42°C - 36°C, Day 3 ZT 3",
 	"42°C - 36°C, Day 7 ZT 3",
 	"42°C - 36°C, Day 10 ZT 3"
-  ),
-  "Clusters" = c(
-	"36°C Cluster C0",
-	"36°C Cluster C1",
-	"36°C Cluster C2",
-	"36°C Cluster C3",
-	"36°C Cluster C4",
-	"42°C Cluster C0",
-	"42°C Cluster C1"
   )
+#  "Clusters" = c(
+#	"36°C Cluster C0",
+#	"36°C Cluster C1",
+#	"36°C Cluster C2",
+#	"36°C Cluster C3",
+#	"36°C Cluster C4",
+#	"42°C Cluster C0",
+#	"42°C Cluster C1"
+#  )
 )
 
 for (n in seq_along(plot_groups)) {

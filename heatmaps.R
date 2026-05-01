@@ -5,7 +5,7 @@
 source("configuration.R")
 
 mercator <- read.table(
-	file.path('~/PycharmProjects/Canicule2/ref/mercator_gene_level.txt'),
+	file.path('~/PycharmProjects/ArabicaTemperature/ref/mercator_gene_level.txt'),
 	header=T,
 	sep='\t',
 	quote="\"",
@@ -552,7 +552,7 @@ for (i in seq_along(result_groups)) {
   custom_gene_lists <- list(
 	glycolysis = "2.1",
 	calvin_cycle = "1.2",
-	rubisco_assembly = "1.2.1.2"
+	rubisco_assembly = "1.2.1.2",
 	carbohydrate_metabolism = "3",
 	cytochrome_c = "2.4.4",
 	antioxidant_enzymes = c(
