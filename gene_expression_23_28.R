@@ -16,6 +16,7 @@ sessionInfo()
 makeContrasts <- limma::makeContrasts
 
 outliers <- scan(file.path(qc_path, 'outliers.txt'), what=character())
+exclude_samples <- read.table('data/samples_to_exclude_23_28.txt', header=T, sep=',')$Plant
 
 s2c <- read.table(
   file.path('samples/bio_samples_23_28.csv'),
@@ -34,8 +35,9 @@ s2c <- read.table(
 table(s2c$family, s2c$heterozygosity, s2c$temperature)
 
 # Remove libraries that had low diversity.
+# and library from Caturra plant that is noted as having been placed at wrong temperature.
 s2c <- s2c |>
-  dplyr::filter(!sample %in% outliers)
+  dplyr::filter(!sample %in% c('56', c(outliers, exclude_samples)))
 
 reps <- s2c |>
   dplyr::select(variety, temperature, sample) |>
@@ -258,6 +260,8 @@ to_exclude <- limma::topTable(all_temperature_ebayes, coef=colnames(contrast_var
   dplyr::pull(GeneID)
 length(to_exclude)
 to_consider <- !(row.names(all_temperature_fit) %in% to_exclude)
+sum(to_consider)
+
 limma::decideTests(all_temperature_treat[to_consider,]) |> summary() |> as.data.frame() |> dplyr::filter(Var2=="Temperature")
 print("DEGs for main effect of temperature across all varieties:")
 temperature_main_table <- limma::topTreat(all_temperature_treat[to_consider,], coef="Temperature", number=Inf) |>
@@ -470,12 +474,13 @@ heterosis_average_qval <- heterosis_treat$p.value[heterosis_candidates$average, 
 lapply(row.names(heterosis_average_qval), plot_gene, directory=file.path(base_path, 'heterosis'))
 # A single gene, LOC113703638: GST-T1-like
 
-heterosis_23_qval <- heterosis_treat$p.value[heterosis_candidates$`23°C`, ][, heterosis_coef_groups$`23°C`] |>
-  apply( 2, p.adjust) |>
+heterosis_23_qval <- heterosis_treat$p.value[heterosis_candidates$`23°C`, , drop=FALSE][, heterosis_coef_groups$`23°C`, drop=FALSE] |>
   as.data.frame() |>
-  dplyr::filter_all(dplyr::all_vars(. <= alpha))
+  dplyr::mutate(dplyr::across(dplyr::everything(), p.adjust)) |>
+  dplyr::filter(dplyr::if_all(dplyr::everything(), ~ . <= alpha))
+
 lapply(row.names(heterosis_23_qval), plot_gene, directory=file.path(base_path, 'heterosis'))
-# None
+# LOC113701488 (uncharacterised)
 
 heterosis_28_qval <- heterosis_treat$p.value[heterosis_candidates$`28°C`, ][, heterosis_coef_groups$`28°C`] |>
   apply( 2, p.adjust) |>

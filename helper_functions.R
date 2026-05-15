@@ -104,9 +104,28 @@ fit_temp_var <- function(trait, observations, type="*") {
   return(m)
 }
 
+
+fit_temp_var_random <- function(trait, observations) {
+  if (trait_units[[trait]] == "count") {
+	m <- lme4::glmer(
+	  as.formula(paste(trait, "~", "temperature ", " + " , " (1|variety)")),
+	  observations,
+	  family="poisson"
+	)
+  } else {
+	m <- lme4::lmer(
+	  as.formula(paste(trait, "~", "temperature ", " + " , " (1|variety)")),
+	  observations
+	)
+  }
+  return(m)
+}
+
+
 fit_random_het_temp <- function(trait, observations, type="*") {
   f <- as.formula(
-	  paste(trait, "~", "temperature ", type , " heterozygosity + (1|variety) + (1|variety:temperature) + (1|family)")
+	  paste(trait, "~", "temperature ", type , " heterozygosity + (1|variety) + (1|family)")
+	  #paste(trait, "~", "temperature ", type , " heterozygosity + (1|variety) + (1|variety:temperature) + (1|family)")
 	)
   if (trait_units[[trait]] == "count") {
 	m <- lme4::glmer(f, observations, family="poisson")

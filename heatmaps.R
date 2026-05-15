@@ -194,7 +194,8 @@ samples_23_28 <- read.table(file.path("samples", "bio_samples_23_28.csv"), sep='
 	cultivar = factor(variety, levels=unique(variety))
   )|>
   dplyr::arrange(variety, temperature) |>
-  dplyr::filter(!sample %in% outliers_23_28)
+  #also removing sample 56 as not analysed due to record that it was found at the wrong temperature.
+  dplyr::filter(!sample %in% c('56', outliers_23_28))
 row.names(samples_23_28) <- samples_23_28$sample
 cpm_23_28 <- read.table(
   file.path(base_path_23_28, 'cpm.tsv'),

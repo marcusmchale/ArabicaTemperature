@@ -1,3 +1,4 @@
+
 source("configuration.R")
 source("helper_functions.R")
 base_path <- "output/biomass_23_28"
@@ -34,7 +35,7 @@ biomass_start <- read.table("data/biomass_start.tsv", sep="\t", header=T) |>
   ) |>
   dplyr::filter(variety %in% levels(samples$variety)) |>
   dplyr::select(variety, temperature, id, height, diameter, internodes) |>
-  dplyr::mutate(id = ifelse(temperature=="28°C", id - 8, id))
+  dplyr::mutate(id = ifelse(temperature=="28°C", id - 8, id))  # from sophie, samples are mislabelled, this corrects them
 
 biomass_end <- read.table("data/biomass_end.tsv", sep="\t", header=T) |>
   dplyr::mutate(
@@ -60,6 +61,8 @@ biomass_end <- read.table("data/biomass_end.tsv", sep="\t", header=T) |>
 	) |>
   dplyr::select(variety, temperature, id, height, diameter, internodes, leaf, stem, root)
 
+exclude_samples <- read.table('data/samples_to_exclude_23_28.txt', header=T, sep=',')$Plant
+
 biomass <- dplyr::left_join(biomass_start, biomass_end, by=c("variety", "temperature", "id"), suffix=c(".start", ".end")) |>
   dplyr::left_join(samples, by="variety") |>
   dplyr::arrange(heterozygosity, family) |>
@@ -77,6 +80,10 @@ biomass <- dplyr::left_join(biomass_start, biomass_end, by=c("variety", "tempera
 	internodes = internodes.end - internodes.start
   )
 
+exclude_samples <- read.table('data/samples_to_exclude_23_28.txt', header=T, sep=',')$Plant
+biomass <- biomass |>
+	dplyr::filter(!id %in% exclude_samples)
+
 write.table(biomass, file.path(base_path, "biomass.tsv"), sep='\t', row.names=F)
 
 traits <- c(
@@ -88,6 +95,14 @@ traits <- c(
   "diameter",
   "internodes"
 )
+
+# write replicates for each trait as a table
+reps <- biomass |>
+	dplyr::select(dplyr::all_of(c("variety", "temperature", traits))) |>
+	tidyr::pivot_longer(cols=traits, names_to="trait", values_to="value", values_drop_na = T) |>
+	dplyr::group_by(trait, temperature, variety) |>
+	dplyr::summarise(replicates = dplyr::n())
+write.table(reps, file=file.path(base_path, "replicates.tsv"), sep='\t', row.names=F)
 
 varieties_anovas <- lapply(traits, plot_trait_boxplot, observations=biomass, directory=base_path, colours=colours_23_28)
 write.table(bind_anovas(varieties_anovas), file=file.path(base_path, "pvals.tsv"), sep='\t', row.names=F)
@@ -115,4 +130,6 @@ plot_temperature_het_trait_emmean(trait="height",observations= biomass, director
 
 # consider any evidence for heterosis in the temperature response.
 lapply(traits, assess_trait_for_heterosis, observations=biomass, directory=base_path)
+#none found
 lapply(traits, assess_trait_for_heterosis_mixed, observations=biomass, directory=base_path)
+#none found

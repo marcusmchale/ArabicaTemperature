@@ -78,6 +78,7 @@ dge_list <- edgeR::DGEList(
 dge_list <- dge_list[edgeR::filterByExpr(dge_list), ] |>
   edgeR::calcNormFactors()
 
+nrow(dge_list) # 33588
 
 cpm <- as.data.frame(edgeR::cpm(dge_list$counts)) |>
   setNames(dge_list$samples$sample) |>

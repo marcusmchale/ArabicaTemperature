@@ -1,3 +1,4 @@
+
 source("configuration.R")
 source("helper_functions.R")
 base_path <- "output/photosynthesis_23_28"
@@ -16,40 +17,59 @@ samples_23_28 <- read.table("samples/samples_23_28.csv", header=T, sep=",", stri
 	variety = factor(variety, levels = unique(variety))
   )
 
-photosynthesis_23_28 <- read.table("data/photosynthesis_23_28.csv", sep="\t", header=T)  |>
-  dplyr::left_join(samples_23_28, by="variety") |>
-  dplyr::arrange(heterozygosity, family) |>
-  dplyr::mutate(
-	variety = factor(variety, levels=unique(variety)),
-	temperature= factor(temperature, levels=c("23°C", "28°C"))
-  )
-
 traits <- c("A", "Ci", "ETR", "Gs")
+
+exclude_samples <- read.table('data/samples_to_exclude_23_28.txt', header=T, sep=',')$Plant
+
+photosynthesis_23_28 <- read.table("data/photosynthesis_23_28.csv", sep=",", header=T)  |>
+	dplyr::mutate(
+		variety= dplyr::replace_values(motif, "H1"~"Centroamericano", "Male sterile"~"T4905"),
+		plant=plant.name.cel, temperature=paste0(substr(trait1,1,2), "°C")) |>
+	dplyr::filter(!plant %in% exclude_samples) |>
+	dplyr::select(dplyr::all_of(c('variety', 'temperature', traits))) |>
+  	dplyr::left_join(samples_23_28, by="variety") |>
+  	dplyr::arrange(heterozygosity, family, temperature) |>
+  	dplyr::mutate(
+		variety = factor(variety, levels=unique(variety)),
+		temperature= factor(temperature, levels=c("23°C", "28°C"))
+  	)
+
+# write replicates for each trait as a table
+reps <- photosynthesis_23_28 |>
+	dplyr::select(dplyr::all_of(c("variety", "temperature", traits))) |>
+	tidyr::pivot_longer(cols=traits, names_to="trait", values_to="value", values_drop_na = T) |>
+	dplyr::group_by(trait, temperature, variety) |>
+	dplyr::summarise(replicates = dplyr::n())
+write.table(reps, file=file.path(base_path, "replicates.tsv"), sep='\t', row.names=F)
 
 varieties_anovas <- lapply(traits, plot_trait_boxplot, observations=photosynthesis_23_28, directory=base_path, colours=colours_23_28)
 write.table(bind_anovas(varieties_anovas), file=file.path(base_path, "pvals.tsv"), sep='\t', row.names=F)
-
-# important to note that the Gs shows a signficant interaction. From examination though it is always the same direction.
-# examine the sign and scale of the interaction effects.
-photosynthesis_23_28_mod <- photosynthesis_23_28
-contrasts(photosynthesis_23_28_mod$variety) <- contr.sum
-m_Gs_additive <- lm(Gs ~ temperature + variety, photosynthesis_23_28_mod)
-m_Gs_interaction <- lm(Gs ~temperature * variety, photosynthesis_23_28_mod)
-summary(m_Gs_interaction)
-car::Anova(m_Gs_interaction, type='III')
-# The main effect of temperature for Gs is still significant.
+# no significant interactions found!
 
 # plot temperature differences
 temperature_anovas <- lapply(traits, plot_temperature_trait, observations=photosynthesis_23_28, directory=base_path)
 write.table(bind_anovas(temperature_anovas), file=file.path(base_path, "temperature_pvals.tsv"), sep='\t', row.names=F)
-# replace the Gs temperature effect plot with one that accounts for interactions (i.e. average effect across cultivars).
-plot_temperature_trait(trait = "Gs", observations=photosynthesis_23_28, directory=base_path, type="*")
 
 heterozygosities_anovas <- lapply(traits, plot_temperature_het_trait, observations=photosynthesis_23_28, directory=base_path)
 write.table(bind_anovas(heterozygosities_anovas), file=file.path(base_path, "heterozygosities_pvals.tsv"), sep='\t', row.names=F)
+# Evidence that A varies with heterozygosity class (p=0.04621352)
+
+# Use model accounting for interaction term in heterozygosity * temperature for A
+photosynthesis_23_28_mod <- photosynthesis_23_28
+contrasts(photosynthesis_23_28_mod$variety) <- contr.sum
+m_A_interaction <- m <- fit_random_het_temp("A", photosynthesis_23_28_mod, "*")
+summary(m_A_interaction)
+car::Anova(m_A_interaction, type='III')
+h_em <- emmeans::emmeans(m_A_interaction, ~ temperature|heterozygosity)
+pairs(h_em, adjust="Tukey")
+h2_em <- emmeans::emmeans(m_A_interaction, ~ temperature)
+pairs(h2_em, adjust="Tukey")
+
+# Generate a figure for estimated effect of A with the estimates from this mixed model.
+plot_temperature_het_trait_emmean(trait="A",observations=photosynthesis_23_28, directory=base_path)
 
 # consider any evidence for heterosis in the temperature response.
 lapply(traits, assess_trait_for_heterosis, observations=photosynthesis_23_28, directory=base_path)
-# there is a difference in the temperature response within Family A between hybrid and wild for "A", "ETR" and "Gs"
-
+# none found
 lapply(traits, assess_trait_for_heterosis_mixed, observations=photosynthesis_23_28, directory=base_path)
+# none found
