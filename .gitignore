@@ -1,5 +1,7 @@
 /output/
-/data/
+/data/private
+/data/23_28_kallisto_100
+/data/25_36_42_kallisto_100
 /.*  # hidden files
 /venv/
 /figures/
@@ -8,3 +10,4 @@
 /renv/
 .Rprofile
 renv.lock
+/samples/private/

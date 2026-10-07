@@ -1,0 +1,54 @@
+variety,family,maternal,paternal,pedigree,heterozygosity,temperature,plant,sample
+Centroamericano,A,T5296,Rume Sudan,F1,Hybrid,23°C,2,2a_S1_L008_R1_001
+Centroamericano,A,T5296,Rume Sudan,F1,Hybrid,23°C,2,2b_S2_L008_R1_001
+Centroamericano,A,T5296,Rume Sudan,F1,Hybrid,23°C,2,2aet2b_S3_L008_R1_001
+T5296,A,T5296,T5296,Maternal,Pure,23°C,5,5_S4_L008_R1_001
+T5296,A,T5296,T5296,Maternal,Pure,23°C,7,7_S5_L008_R1_001
+T5296,A,T5296,T5296,Maternal,Pure,23°C,8,8_S6_L008_R1_001
+Rume Sudan,A,Rume Sudan,Rume Sudan,Paternal,Wild,23°C,9,9_S7_L008_R1_001
+Rume Sudan,A,Rume Sudan,Rume Sudan,Paternal,Wild,23°C,10,10_S8_L008_R1_001
+Rume Sudan,A,Rume Sudan,Rume Sudan,Paternal,Wild,23°C,12,12_S1_L001_R1_001
+H3,B,Caturra,E531,F1,Hybrid,23°C,13,13_S2_L001_R1_001
+H3,B,Caturra,E531,F1,Hybrid,23°C,14,14_S3_L001_R1_001
+H3,B,Caturra,E531,F1,Hybrid,23°C,16,16_S4_L001_R1_001
+Caturra,B,Caturra,Caturra,Maternal,Pure,23°C,17,17a_S5_L001_R1_001
+Caturra,B,Caturra,Caturra,Maternal,Pure,23°C,17,17b_S6_L001_R1_001
+Caturra,B,Caturra,Caturra,Maternal,Pure,23°C,20,20_S7_L001_R1_001
+E531,B,E531,E531,Paternal,Wild,23°C,21,21_S8_L002_R1_001
+E531,B,E531,E531,Paternal,Wild,23°C,23,23_S9_L002_R1_001
+Starmaya,C,T4905,Marsellesa,F1,Hybrid,23°C,27,27a_S11_L002_R1_001
+Starmaya,C,T4905,Marsellesa,F1,Hybrid,23°C,27,27b_S12_L002_R1_001
+Starmaya,C,T4905,Marsellesa,F1,Hybrid,23°C,27,27c_S13_L002_R1_001
+Marsellesa,C,Marsellesa,Marsellesa,Paternal,Pure,23°C,30,30a_S14_L002_R1_001
+Marsellesa,C,Marsellesa,Marsellesa,Paternal,Pure,23°C,30,30b_S16_L003_R1_001
+Marsellesa,C,Marsellesa,Marsellesa,Paternal,Pure,23°C,32,32_S17_L003_R1_001
+T4905,C,T4905,T4905,Maternal,Wild,23°C,34,34_S18_L003_R1_001
+T4905,C,T4905,T4905,Maternal,Wild,23°C,35,35_S19_L003_R1_001
+T4905,C,T4905,T4905,Maternal,Wild,23°C,36,36_S20_L003_R1_001
+Centroamericano,A,T5296,Rume Sudan,F1,Hybrid,28°C,48,40a_S21_L003_R1_001
+Centroamericano,A,T5296,Rume Sudan,F1,Hybrid,28°C,48,40b_S22_L003_R1_001
+Centroamericano,A,T5296,Rume Sudan,F1,Hybrid,28°C,48,40c_S23_L003_R1_001
+T5296,A,T5296,T5296,Maternal,Pure,28°C,50,42a_S24_L004_R1_001
+T5296,A,T5296,T5296,Maternal,Pure,28°C,50,42b_S25_L004_R1_001
+T5296,A,T5296,T5296,Maternal,Pure,28°C,52,44_S26_L004_R1_001
+Rume Sudan,A,Rume Sudan,Rume Sudan,Paternal,Wild,28°C,55,47c_S29_L004_R1_001
+Rume Sudan,A,Rume Sudan,Rume Sudan,Paternal,Wild,28°C,55,47a_S27_L004_R1_001
+Rume Sudan,A,Rume Sudan,Rume Sudan,Paternal,Wild,28°C,55,47b_S28_L004_R1_001
+H3,B,Caturra,E531,F1,Hybrid,28°C,59,51a_S30_L004_R1_001
+H3,B,Caturra,E531,F1,Hybrid,28°C,59,51b_S31_L005_R1_001
+Caturra,B,Caturra,Caturra,Maternal,Pure,28°C,61,53_S32_L005_R1_001
+Caturra,B,Caturra,Caturra,Maternal,Pure,28°C,63,55_S33_L005_R1_001
+Caturra,B,Caturra,Caturra,Maternal,Pure,28°C,64,56_S34_L005_R1_001
+E531,B,E531,E531,Paternal,Wild,28°C,66,58_S35_L005_R1_001
+E531,B,E531,E531,Paternal,Wild,28°C,67,59_S36_L005_R1_001
+E531,B,E531,E531,Paternal,Wild,28°C,68,60_S37_L005_R1_001
+Starmaya,C,T4905,Marsellesa,F1,Hybrid,28°C,70,62a_S38_L005_R1_001
+Starmaya,C,T4905,Marsellesa,F1,Hybrid,28°C,70,62b_S39_L006_R1_001
+Starmaya,C,T4905,Marsellesa,F1,Hybrid,28°C,70,62c_S40_L006_R1_001
+Marsellesa,C,Marsellesa,Marsellesa,Paternal,Pure,28°C,73,65_S41_L006_R1_001
+Marsellesa,C,Marsellesa,Marsellesa,Paternal,Pure,28°C,75,67_S42_L006_R1_001
+Marsellesa,C,Marsellesa,Marsellesa,Paternal,Pure,28°C,76,68_S43_L006_R1_001
+T4905,C,T4905,T4905,Maternal,Wild,28°C,77,69_S44_L006_R1_001
+T4905,C,T4905,T4905,Maternal,Wild,28°C,78,70_S45_L006_R1_001
+T4905,C,T4905,T4905,Maternal,Wild,28°C,80,72_S15_L002_R1_001
+E531,B,E531,E531,Paternal,Wild,23°C,21,21et23_S10_L002_R1_001
