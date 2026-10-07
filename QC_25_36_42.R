@@ -65,6 +65,7 @@ normalised_counts <- DESeq2::DESeqDataSetFromTximport(
 ) |>
   DESeq2::estimateSizeFactors() |>
   BiocGenerics::counts(normalized=TRUE)
+colnames(normalised_counts) <- s2c$sample
 
 # plot number of genes detected to assess library quality
 detection_threshold <- 5
@@ -127,9 +128,63 @@ rRNA_plot <- ggplot2::ggplot(
   ggplot2::scale_shape_manual(values=c(21,23,24))
 ggplot2::ggsave(file.path(qc_path, 'percent_rRNA.png'), rRNA_plot, width=10)
 
-outliers <- s2c$sample[n_genes %in% box_stats_n_genes$out]
+outliers <- s2c$sample[n_genes %in% box_stats_n_genes$out, drop=FALSE]
+
 
 writeLines(as.character(outliers), file.path(qc_path, 'outliers.txt'))
+
+
+#  normalize with deseq2 vst.
+deseq2_normalized_data <- DESeq2::vst(round(txi_kallisto$counts))
+select_data <- deseq2_normalized_data[, !colnames(normalised_counts) %in% outliers]
+
+select_s2c <- s2c[!s2c$sample %in% outliers, ]
+pc_data <- prcomp(t(select_data), center=TRUE, scale=FALSE)
+n_dims <- 8
+importance <- summary(pc_data)$importance[2,]
+pc_table <- as.data.frame(pc_data$x)[,1:n_dims] |>
+	dplyr::mutate(
+		sample = select_s2c$sample
+	) |>
+	dplyr::left_join(select_s2c, by="sample")
+
+print_pca_plot <- function(x, y) {
+
+	x_label <- paste0(x, " ", signif(importance[x],2)*100, "%")
+	y_label <- paste0(y, " ", signif(importance[y],2)*100, "%")
+
+	pca_plot <- ggplot2::ggplot(
+		pc_table,
+		ggplot2::aes(
+		  x=.data[[x]],
+		  y=.data[[y]]
+		)
+	  ) +
+		 ggplot2::geom_point(
+				  size = 3,
+				  alpha = 0.5,
+				  stroke = 1,
+				  ggplot2::aes(colour=day.hour, shape=temperature)
+			  ) +
+		  #ggrepel::geom_text_repel(
+		#	ggplot2::aes(
+		#		label=sample
+		#	),
+		#	min.segment.length= ggplot2::unit(0,'lines')
+		  #) +
+		  ggplot2::xlab(x_label) +
+		  ggplot2::ylab(y_label) +
+		ggplot2::theme(legend.position='none')
+
+	ggplot2::ggsave(file.path(qc_path, paste0(x,'_', y, '.png')), pca_plot, width=3, height=3)
+
+}
+print_pca_plot('PC1', 'PC2')
+print_pca_plot('PC1', 'PC3')
+print_pca_plot('PC2', 'PC3')
+print_pca_plot('PC3', 'PC4')
+print_pca_plot('PC5', 'PC6')
+print_pca_plot('PC7', 'PC8')
 
 sink(NULL, type="message")
 sink(NULL, type="output")

@@ -18,5 +18,13 @@ reps <- photosynthesis_25_36_42 |>
 	dplyr::summarise(replicates = dplyr::n())
 write.table(reps, file=file.path(base_path, "replicates.tsv"), sep='\t', row.names=F)
 
-anovas <- lapply(traits, plot_trait_boxplot, observations=photosynthesis_25_36_42, directory=base_path, colours=colours_25_36_42)
+anovas <- lapply(
+	traits,
+	plot_trait_boxplot,
+	observations=photosynthesis_25_36_42,
+	directory=base_path,
+	colours=colours_25_36_42,
+	width=2,
+	height=3
+)
 write.table(bind_anovas(anovas), file=file.path(base_path, "pvals.tsv"), sep='\t', row.names=F)

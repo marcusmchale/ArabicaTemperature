@@ -77,24 +77,19 @@ gene_details <- function(genes, bin_codes=NULL, custom_names="") {
   }
 }
 
-scale_expression <- function(cpm, samples) {
-  # this a z-score when all samples are marked as controls,
-  # However when control samples are a subset of the population,
-  # we calculate the difference relative to this reference group
-  # but we still scale by the population level variance
-  	reference_samples <- as.character(row.names(samples[samples$control,]))
-  	log2cpm <- log2(cpm + 1)
-  	ref_mean <- log2cpm[, reference_samples] |>
-	  rowMeans()
-	#all_scale <- log2cpm |>
-	#  dplyr::rowwise() |>
-	#  dplyr::mutate(
-	#	#scale=IQR(dplyr::c_across(cols = dplyr::everything())),
-	#	#scale=sd(dplyr::c_across(cols = dplyr::everything()))
-	#	scale=max(dplyr::c_across(cols = dplyr::everything()))-min(dplyr::c_across(cols = dplyr::everything())),
-	#  ) |>
-	#  dplyr::pull(scale)
-  	scaled_expression <- (log2cpm - ref_mean)  #/all_scale
+scale_expression <- function(cpm, samples, scale_rows = FALSE) {
+  reference_samples <- as.character(row.names(samples[samples$control, ]))
+  log2cpm <- log2(cpm + 1)
+  ref_mean <- log2cpm[, reference_samples] |>
+    rowMeans()
+
+  #centered log2cpm
+  scaled_expression <- log2cpm - ref_mean
+  #
+  if (scale_rows) {
+    scaled_expression <- t(scale(t(scaled_expression)))
+  }
+  scaled_expression
 }
 
 get_scale_breaks <- function(scaled_expression) {
@@ -133,7 +128,8 @@ plot_heatmap <- function(
   filepath,
   ann_col=NULL,
   max_genes=300,
-  display_numbers=NULL
+  display_numbers=NULL,
+  cluster_rows=T
 ) {
 	if (nrow(expression) <= 1) {
 	  return(NA)
@@ -143,7 +139,7 @@ plot_heatmap <- function(
 	p <- pheatmap::pheatmap(
 	  expression,
 	  annotation_col = samples,
-	  cluster_rows = T,
+	  cluster_rows = cluster_rows,
 	  cluster_cols = F,
 	  kmeans_k = ifelse(nrow(expression) >=max_genes, 30, NA),
 	  #scale="row",
@@ -155,7 +151,7 @@ plot_heatmap <- function(
 	  cellwidth=15,
 	  fontsize_row=10,
 	  fontsize_col=5,
-	  fontfamily = "Courier",  # monospace
+	  #fontfamily = "Courier",  # monospace
 	  #display_numbers = if (is.null(display_numbers)) FALSE else display_numbers
 	  display_numbers = if (nrow(expression) >=max_genes | is.null(display_numbers)) FALSE else display_numbers,
 	  number_color = "black",
@@ -175,7 +171,11 @@ plot_heatmap <- function(
 	  ),
 	  limitsize = F
 	))
-  return(p$tree_row$order)
+  if (cluster_rows) {
+	  return(p$tree_row$order)
+  } else {
+	  seq_along(row.names(expression))
+  }
 }
 
 # Adaptation experiment
@@ -217,6 +217,13 @@ samples_domestication <- samples_23_28 |>
     #dplyr::mutate(control = heterozygosity == "Hybrid") |>
     #dplyr::mutate(control = heterozygosity == "Wild") |>
     dplyr::mutate(control = TRUE) |>
+	dplyr::arrange(heterozygosity, family, temperature) |>
+	tibble::column_to_rownames('sample')
+
+samples_heterosis <- samples_23_28 |>
+	dplyr::select(sample, heterozygosity, family, temperature, cultivar) |>
+    #dplyr::mutate(control = heterozygosity == "Hybrid") |>
+    dplyr::mutate(control = heterozygosity %in% c("Wild", "Pure")) |>
 	dplyr::arrange(heterozygosity, family, temperature) |>
 	tibble::column_to_rownames('sample')
 
@@ -374,14 +381,17 @@ degs_compare_heatwave <- lapply(timepoints, function(x) read_degs(file.path(base
   tidyr::pivot_wider(names_from=group, values_from=logFC)
 
 result_groups <- list(
-#  temperature_each_var_23_28 = list(
-#	samples = samples_temperature,
-#	cpm = cpm_23_28,
-#	degs = degs_each_var,
-#	bins = top_level_bins,
-#	out = file.path(base_path_23_28, 'heatmaps', 'temperature_23_28_each_var'),
-#	annotation_colours = adaptation_colours
-#  ),
+  heterosis = list(
+ 	samples = samples_heterosis,
+ 	cpm = cpm_23_28,
+ 	degs = read_degs(file.path(base_path_23_28, "heterosis", "heterosis_with_conjunction.tsv")),
+ 	degs_by_sample = NULL,
+ 	bins = NULL,
+ 	out = file.path(base_path_23_28, 'heatmaps', 'heterosis'),
+ 	annotation_colours = adaptation_colours,
+	cluster_rows=FALSE,
+	scale_rows=TRUE
+  ),
   temperature_23_28 = list(
 	samples = samples_temperature,
 	cpm = cpm_23_28,
@@ -389,18 +399,11 @@ result_groups <- list(
 	degs_by_sample = NULL,
 	bins = read_bins(file.path(base_path_23_28, "temperature", "main_effect_All_28-23_bins.tsv")),
 	out = file.path(base_path_23_28, 'heatmaps', 'temperature_23_28'),
-	annotation_colours = adaptation_colours
+	annotation_colours = adaptation_colours,
+	cluster_rows=TRUE,
+	scale_rows=FALSE
   ),
-# domestication = list(
-#	samples = samples_domestication,
-#	cpm = cpm_23_28,
-#	degs = read_degs(file.path(base_path_23_28, "domestication", "Pure - Wild.tsv")),
-#	degs_by_sample = degs_domestication_by_sample,
-#	# Including copper transporters manually as close to the threshold for significance and relevant to domestication
-#	bins = c(read_bins(file.path(base_path_23_28, "domestication", "Pure - Wild_bins.tsv")), "25.5.2.2", "10.3.2.6"),
-#	out = file.path(base_path_23_28, 'heatmaps', 'domestication'),
-#	annotation_colours = adaptation_colours
-# ),
+
   heat_wave = list(
 	samples = samples_heat_wave,
 	cpm = cpm_25_36_42,
@@ -408,40 +411,10 @@ result_groups <- list(
 	degs_by_sample = degs_heatwave_by_sample,
 	bins = top_level_bins,
 	out = file.path(base_path_25_36_42, 'heatmaps', 'heat_wave'),
-	annotation_colours = heat_wave_colours
+	annotation_colours = heat_wave_colours,
+	cluster_rows=TRUE,
+	scale_rows=FALSE
   )
-#  heat_wave_36_d10 = list(
-#	samples = samples_heat_wave,
-#	cpm = cpm_25_36_42,
-#	degs =  d10_36_degs_logFC,
-#	bins = read_bins(file.path(base_path_25_36_42, "treat-control", "10.3.36_bins.tsv")),
-#	out = file.path(base_path_25_36_42, 'heatmaps', '36_d10'),
-#	annotation_colours = heat_wave_colours
-#  ),
-#  core_variable = list(
-#	samples = samples_heat_wave_core_variable,
-#	cpm = cpm_25_36_42,
-#	degs = core_treatment_degs_logFC,
-#	bins = top_level_bins,
-#	out = file.path(base_path_25_36_42, 'heatmaps', 'core_variable'),
-#	annotation_colours = heat_wave_colours
-#  ),
-#  compare_heatwaves = list(
-#	samples = samples_heat_wave,
-#	cpm = cpm_25_36_42,
-#	degs = degs_compare_heatwave,
-#	bins = top_level_bins,
-#	out = file.path(base_path_25_36_42, 'heatmaps', 'compare_heatwaves'),
-#	annotation_colours = heat_wave_colours
-#  ),
-#  diff_rel_control = list(
-#	samples = samples_heat_wave,
-#	cpm = cpm_25_36_42,
-#	degs = degs_diff_rel_control,
-#	bins = top_level_bins,
-#	out = file.path(base_path_25_36_42, 'heatmaps', 'dif_rel_control'),
-#	annotation_colours = heat_wave_colours
-#  )
 )
 
 all_temperature_degs <- unique(
@@ -497,7 +470,11 @@ for (i in seq_along(result_groups)) {
   # So we can share legend across bins within a dataset,
   # we compute the breaks and colors across all DEGs for that dataset
   cpm <- result_groups[[i]]$cpm
-  scaled_expression <- scale_expression(result_groups[[i]]$cpm[result_groups[[i]]$degs$GeneID,], result_groups[[i]]$samples)
+  scaled_expression <- scale_expression(
+	  result_groups[[i]]$cpm[result_groups[[i]]$degs$GeneID,],
+	  result_groups[[i]]$samples,
+	  scale_rows=result_groups[[i]]$scale_rows
+  )
   scale_breaks <- get_scale_breaks(scaled_expression)
   scale_colors <- get_scale_colors(scale_breaks)
   # arrange columns
@@ -508,7 +485,8 @@ for (i in seq_along(result_groups)) {
 	scale_colors,
 	result_groups[[i]]$samples,
 	file.path(dir, 'all_deg.png'),
-	ann_col = result_groups[[i]]$annotation_colours
+	ann_col = result_groups[[i]]$annotation_colours,
+	cluster_rows=result_groups[[i]]$cluster_rows
   )
   logFC <- dplyr::filter(result_groups[[i]]$degs, GeneID %in% row.names(scaled_expression)) |>
 	dplyr::arrange(match(GeneID, row.names(scaled_expression))) |>
@@ -576,8 +554,8 @@ for (i in seq_along(result_groups)) {
 	  "LOC113736880",
 	  "LOC113735047",
 	  "LOC113735049"
-	)
-
+	),
+	heterosis = read_degs(file.path(base_path_23_28, "heterosis", "heterosis_with_conjunction.tsv")) |> dplyr::pull(GeneID)
   )
   custom_names <- c(
 	"LOC113702662" = "CCS1",
@@ -627,13 +605,15 @@ for (i in seq_along(result_groups)) {
 	"LOC113728149" = "BAG6-like",
 	"LOC113736880" = "BAGP1-like",
 	"LOC113735047" = "BAGP1-like",
-	"LOC113735049" = "BAGP1-like"
+	"LOC113735049" = "BAGP1-like",
+	"LOC113703638" = "GST-T1-like",
+	"LOC113718888" = "FIS1-like"
   )
   for (j in seq_along(custom_gene_lists)) {
 	name <- names(custom_gene_lists)[[j]]
 	genes <- unlist(sapply(custom_gene_lists[[j]], bin_genes))
-	bin_expression <- scaled_expression[intersect(genes, row.names(scaled_expression)), ]
-	if (nrow(bin_expression) ==0) {next}
+	bin_expression <- scaled_expression[c(intersect(genes, row.names(scaled_expression))), , drop=FALSE]
+	if (nrow(bin_expression) == 0) {next}
 	bin_scale_breaks <- get_scale_breaks(bin_expression)
   	bin_scale_colors <- get_scale_colors(bin_scale_breaks)
 	select_cpm <- result_groups[[i]]$cpm[row.names(bin_expression),colnames(bin_expression)]

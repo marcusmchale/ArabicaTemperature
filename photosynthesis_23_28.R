@@ -5,7 +5,7 @@ base_path <- "output/photosynthesis_23_28"
 dir.create(file.path(base_path), showWarnings = F)
 
 samples_23_28 <- read.table("samples/samples_23_28.csv", header=T, sep=",", stringsAsFactors = F) |>
-  dplyr::select(variety, family, heterozygosity, maternal, paternal, pedigree) |>
+  dplyr::select(dplyr::all_of(c("variety", "family", "heterozygosity", "maternal", "paternal", "pedigree"))) |>
   dplyr::distinct() |>
   dplyr::mutate(
 	heterozygosity = factor(heterozygosity, levels=c("Pure", "Hybrid", "Wild")),
@@ -19,13 +19,13 @@ samples_23_28 <- read.table("samples/samples_23_28.csv", header=T, sep=",", stri
 
 traits <- c("A", "Ci", "ETR", "Gs")
 
-exclude_samples <- read.table('data/samples_to_exclude_23_28.txt', header=T, sep=',')$Plant
+exclude_plants <- read.table('data/plants_to_exclude_23_28.txt', header=T, sep=',')$Plant
 
 photosynthesis_23_28 <- read.table("data/photosynthesis_23_28.csv", sep=",", header=T)  |>
 	dplyr::mutate(
 		variety= dplyr::replace_values(motif, "H1"~"Centroamericano", "Male sterile"~"T4905"),
 		plant=plant.name.cel, temperature=paste0(substr(trait1,1,2), "°C")) |>
-	dplyr::filter(!plant %in% exclude_samples) |>
+	dplyr::filter(!plant %in% exclude_plants) |>
 	dplyr::select(dplyr::all_of(c('variety', 'temperature', traits))) |>
   	dplyr::left_join(samples_23_28, by="variety") |>
   	dplyr::arrange(heterozygosity, family, temperature) |>
@@ -37,7 +37,7 @@ photosynthesis_23_28 <- read.table("data/photosynthesis_23_28.csv", sep=",", hea
 # write replicates for each trait as a table
 reps <- photosynthesis_23_28 |>
 	dplyr::select(dplyr::all_of(c("variety", "temperature", traits))) |>
-	tidyr::pivot_longer(cols=traits, names_to="trait", values_to="value", values_drop_na = T) |>
+	tidyr::pivot_longer(cols=dplyr::all_of(traits), names_to="trait", values_to="value", values_drop_na = T) |>
 	dplyr::group_by(trait, temperature, variety) |>
 	dplyr::summarise(replicates = dplyr::n())
 write.table(reps, file=file.path(base_path, "replicates.tsv"), sep='\t', row.names=F)

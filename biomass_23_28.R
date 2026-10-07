@@ -61,7 +61,7 @@ biomass_end <- read.table("data/biomass_end.tsv", sep="\t", header=T) |>
 	) |>
   dplyr::select(variety, temperature, id, height, diameter, internodes, leaf, stem, root)
 
-exclude_samples <- read.table('data/samples_to_exclude_23_28.txt', header=T, sep=',')$Plant
+exclude_plants <- read.table('data/plants_to_exclude_23_28.txt', header=T, sep=',')$Plant
 
 biomass <- dplyr::left_join(biomass_start, biomass_end, by=c("variety", "temperature", "id"), suffix=c(".start", ".end")) |>
   dplyr::left_join(samples, by="variety") |>
@@ -80,9 +80,8 @@ biomass <- dplyr::left_join(biomass_start, biomass_end, by=c("variety", "tempera
 	internodes = internodes.end - internodes.start
   )
 
-exclude_samples <- read.table('data/samples_to_exclude_23_28.txt', header=T, sep=',')$Plant
 biomass <- biomass |>
-	dplyr::filter(!id %in% exclude_samples)
+	dplyr::filter(!id %in% exclude_plants)
 
 write.table(biomass, file.path(base_path, "biomass.tsv"), sep='\t', row.names=F)
 
@@ -125,7 +124,9 @@ pairs(h_em, adjust="Tukey")
 h2_em <- emmeans::emmeans(m_height_interaction, ~ temperature)
 pairs(h2_em, adjust="Tukey")
 
-# Replace the figure for estimated effect of height with the estimates from this mixed model.
+# consider replacing the figure for estimated effect of height with the estimates from this mixed model.
+# but this could be hard to intepret so keep it simple and use additive models for the figure
+# but provide the split figures across heterozygosity classes as a supp.
 plot_temperature_het_trait_emmean(trait="height",observations= biomass, directory=base_path)
 
 # consider any evidence for heterosis in the temperature response.

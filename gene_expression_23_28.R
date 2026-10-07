@@ -16,7 +16,7 @@ sessionInfo()
 makeContrasts <- limma::makeContrasts
 
 outliers <- scan(file.path(qc_path, 'outliers.txt'), what=character())
-exclude_samples <- read.table('data/samples_to_exclude_23_28.txt', header=T, sep=',')$Plant
+exclude_plants <- read.table('data/plants_to_exclude_23_28.txt', header=T, sep=',')$Plant
 
 s2c <- read.table(
   file.path('samples/bio_samples_23_28.csv'),
@@ -34,10 +34,10 @@ s2c <- read.table(
   )
 table(s2c$family, s2c$heterozygosity, s2c$temperature)
 
-# Remove libraries that had low diversity.
-# and library from Caturra plant that is noted as having been placed at wrong temperature.
+# Remove plants to be excluded and libraries that had low diversity.
 s2c <- s2c |>
-  dplyr::filter(!sample %in% c('56', c(outliers, exclude_samples)))
+	dplyr::filter(!sample %in% outliers) |>
+	dplyr::filter(!plant %in% exclude_plants)
 
 reps <- s2c |>
   dplyr::select(variety, temperature, sample) |>
@@ -172,60 +172,10 @@ contrast_variety_temperature_interaction_strings <- sapply(varieties, contrast_v
 contrast_variety_temperature_interaction <- do.call(makeContrasts, c(contrast_variety_temperature_interaction_strings, list(levels=make.names(colnames(design)))))
 colnames(contrast_variety_temperature_interaction) <- paste0(varieties, ":Temperature")
 
-# Then similar contrasts, but for considering the main temperature effect within a heterozygosity class
-#contrast_heterozygosity_temperature_string <- function(het_class) {
-#   groups_23 <- s2c |>
-#	 dplyr::filter(temperature == '23°C', heterozygosity == het_class) |>
-#	 dplyr::pull(group) |>
-#	 unique()
-#  groups_28 <- s2c |>
-#	dplyr::filter(temperature == '28°C', heterozygosity == het_class) |>
-#	dplyr::pull(group) |>
-#	unique()
-#  paste0(
-#	'(',
-#	paste0(groups_28, collapse= ' + '),
-#	')/',
-#	length(groups_28),
-#	' - (',
-#	paste0(groups_23, collapse = ' + '),
-#	')/',
-#	length(groups_23))
-#}
-#contrast_heterozygosity_temperature_strings <- sapply(heterozygosity_classes, contrast_heterozygosity_temperature_string)
-#contrast_heterozygosity_temperature <- do.call(makeContrasts, c(contrast_heterozygosity_temperature_strings, list(levels=make.names(colnames(design)))))
-#colnames(contrast_heterozygosity_temperature) <- heterozygosity_classes
-#
-#het_class_from_var <- function(var_name) {
-#  s2c |>
-#	dplyr::filter(variety == var_name) |>
-#	dplyr::pull(heterozygosity) |>
-#	unique()
-#}
-#
-## And where the effect of temperature on a variety varies relative to the average temperature effect within this heterozygosity class
-#contrast_variety_temperature_interaction_within_heterozygosity_string <- function(var_name) {
-#  paste0('(',contrast_variety_temperature_string(var_name), ') - (', contrast_heterozygosity_temperature_string(het_class_from_var(var_name)), ')')
-#}
-#contrast_variety_temperature_interaction_within_heterozygosity_strings <- sapply(varieties, contrast_variety_temperature_interaction_within_heterozygosity_string)
-#contrast_variety_temperature_interaction_within_heterozygosity <- do.call(makeContrasts, c(contrast_variety_temperature_interaction_within_heterozygosity_strings, list(levels=make.names(colnames(design)))))
-#colnames(contrast_variety_temperature_interaction_within_heterozygosity) <- paste0(varieties, ":Temperature.Het")
-#
-## also contrast temperature responses across heterozygosity classes to see where these vary
-#contrast_heterozygosity_relative_temperature_response_strings <- list(
-#  'Pure - Wild' = paste0('(', contrast_heterozygosity_temperature_string("Pure"), ') - (', contrast_heterozygosity_temperature_string("Wild"), ')'),
-#  'Hybrid - Pure' = paste0('(', contrast_heterozygosity_temperature_string("Hybrid"), ') - (', contrast_heterozygosity_temperature_string("Pure"), ')'),
-#  'Hybrid - Wild' = paste0('(', contrast_heterozygosity_temperature_string("Hybrid"), ') - (', contrast_heterozygosity_temperature_string("Wild"), ')')
-#)
-#contrast_heterozygosity_relative_temperature_response <- do.call(makeContrasts, c(contrast_heterozygosity_relative_temperature_response_strings, list(levels=make.names(colnames(design)))))
-
 all_temperature_contrasts <- cbind(
   contrast_variety_temperature,
   contrast_all_temperature,
   contrast_variety_temperature_interaction
-  #contrast_heterozygosity_temperature,
-  #contrast_variety_temperature_interaction_within_heterozygosity,
-  #contrast_heterozygosity_relative_temperature_response
 )
 
 # Calculate coefficients and t-statistics for these contrasts.
@@ -262,6 +212,7 @@ length(to_exclude)
 to_consider <- !(row.names(all_temperature_fit) %in% to_exclude)
 sum(to_consider)
 
+
 limma::decideTests(all_temperature_treat[to_consider,]) |> summary() |> as.data.frame() |> dplyr::filter(Var2=="Temperature")
 print("DEGs for main effect of temperature across all varieties:")
 temperature_main_table <- limma::topTreat(all_temperature_treat[to_consider,], coef="Temperature", number=Inf) |>
@@ -271,78 +222,8 @@ write.table(temperature_main_table, file = file.path(base_path, 'temperature', '
 pif4 <- c("LOC113698616","LOC113701631")
 pif4 %in% to_exclude
 
-# For the heterozygosity specific temperature effects
-# remove genes from consideration where the effect of temperature for varieties of that class
-# varies from the average effect among varieties of the same heterozygosity class,
-# i.e. filter by F.test across relevant coefficients for the var:Temperature.Het effect
-#het_class_varieties <- function(het_classes) {
-#  s2c |>
-#	dplyr::filter(heterozygosity %in% het_classes) |>
-#	dplyr::pull(variety) |>
-#	unique()
-#}
-#var_temp_interaction_within_het <- function(het_class) {
-#  limma::topTable(all_temperature_ebayes, coef=paste0(het_class_varieties(het_class), ":Temperature.Het"), number=Inf) |>
-#	as.data.frame() |>
-#	tibble::rownames_to_column('GeneID') |>
-#	dplyr::filter(P.Value <= alpha) |>
-#	dplyr::pull(GeneID)
-#}
-#to_exclude_het <- lapply(heterozygosity_classes, var_temp_interaction_within_het)
-#names(to_exclude_het) <- heterozygosity_classes
-#het_class_main_temperature_effect <- function(het_class) {
-#  print(paste0(
-#	"Genes to exclude from assessment of main effect of temperature within ", het_class, ": ",
-#	length(to_exclude_het[[het_class]])
-#  ))
-#  to_consider_het <- !(row.names(all_temperature_fit) %in% to_exclude_het[[het_class]])
-#  temperature_het_main_table <- limma::topTreat(all_temperature_treat[to_consider_het,], coef=as.character(het_class), number=Inf) |>
-#	  tibble::rownames_to_column('GeneID')
-#  write.table(
-#	temperature_het_main_table,
-#	file = file.path(base_path, 'temperature', paste0('main_effect_',het_class,'_28-23.tsv')),
-#	sep="\t", row.names = F
-#  )
-#  print(paste0("DEGs for main effect of temperature within ", het_class))
-#  print(
-#	limma::decideTests(all_temperature_treat[to_consider_het,]) |>
-#	  summary() |>
-#	  as.data.frame() |>
-#	  dplyr::filter(Var2==as.character(het_class)) |>
-#	  dplyr::select(Var1, Freq)
-#  )
-#  return(NULL)
-#}
-#lapply(heterozygosity_classes, het_class_main_temperature_effect)
-
-#
-#het_class_differential_temperature_response <- function(het_class1, het_class2) {
-#  to_consider_het <- !(row.names(all_temperature_fit) %in% unique(unlist(to_exclude_het[c(het_class1, het_class2)])))
-#  temperature_diff_main_table <- limma::topTreat(all_temperature_treat[to_consider_het,], coef=paste0(het_class1, ' - ', het_class2), number=Inf) |>
-#	  tibble::rownames_to_column('GeneID')
-#  write.table(
-#	temperature_diff_main_table,
-#	file = file.path(base_path, 'temperature', paste0('differential_effect_',het_class1,' - ',het_class2,'_28-23.tsv')),
-#	sep="\t", row.names = F
-#  )
-#  print(paste0("DEGs for differential temperature response between ", het_class1, " and ", het_class2, ":"))
-#  print(
-#	limma::decideTests(all_temperature_fit[to_consider_het,]) |>
-#	  summary() |>
-#	  as.data.frame() |>
-#	  dplyr::filter(Var2==paste0(het_class1, ' - ', het_class2)) |>
-#	  dplyr::select(Var1, Freq)
-#  )
-#}
-#het_class_differential_temperature_response("Pure", "Wild") # None
-#het_class_differential_temperature_response("Hybrid", "Pure")
-## 1 gene has a reduced response in hybrids than pure lines
-## LOC113702219  Coffea arabica putative late blight resistance protein homolog R1A-3
-#plot_gene("LOC113702219", directory=file.path(base_path, "temperature", "hybrid-pure"))
-#het_class_differential_temperature_response("Hybrid", "Wild") # None
-#
 ## Consider the impacts of domestication.
-## Assess Pure - Wild for each condition and also averaged across both conditions.
+## Assess Pure - Wild averaged across both conditions.
 pure_vars <- dplyr::filter(s2c, heterozygosity == "Pure") |> dplyr::pull(variety) |> make.names() |> unique()
 wild_vars <- dplyr::filter(s2c, heterozygosity == "Wild") |> dplyr::pull(variety) |> make.names() |> unique()
 
@@ -353,19 +234,9 @@ domestication_contrast_string <- paste0(
    paste0(wild_vars, '.23', collapse = " + "), ")/", length(wild_vars),
   " + (", paste0(wild_vars, '.28', collapse = " + "), ")/", length(wild_vars), ")/2"
 )
-domestication_contrast_string_23 <- paste0(
-  "(", paste0(pure_vars, '.23', collapse = " + "), ")/", length(pure_vars),
-  " - (",
-  paste0(wild_vars, '.23', collapse = " + "), ")/", length(wild_vars)
-)
-domestication_contrast_string_28 <- paste0(
-  "(", paste0(pure_vars, '.28', collapse = " + "), ")/", length(pure_vars),
-  " - (",
-  paste0(wild_vars, '.28', collapse = " + "), ")/", length(wild_vars)
-)
 
-domestication_contrasts <- limma::makeContrasts(domestication_contrast_string, domestication_contrast_string_23, domestication_contrast_string_28, levels=colnames(design))
-colnames(domestication_contrasts) <- c("Pure - Wild", "Pure_23 - Wild_23", "Pure_28 - Wild_28")
+domestication_contrasts <- limma::makeContrasts(domestication_contrast_string, levels=colnames(design))
+colnames(domestication_contrasts) <- c("Pure - Wild")
 domestication_fit <- limma::contrasts.fit(fit, domestication_contrasts)
 domestication_treat <- limma::treat(domestication_fit, lfc=lfc)
 print("DEGs for domestication")
@@ -376,15 +247,18 @@ domestication_result <- limma::topTreat(domestication_treat, number=Inf, coef="P
 	tibble::rownames_to_column("GeneID")
 write.table(domestication_result, file = file.path(base_path, 'domestication', paste0('Pure - Wild.tsv')), sep="\t", row.names = F)
 
-domestication_result_23 <- limma::topTreat(domestication_treat, number=Inf, coef="Pure_23 - Wild_23") |>
-	tibble::rownames_to_column("GeneID")
-write.table(domestication_result_23, file = file.path(base_path, 'domestication', paste0('Pure_23 - Wild_23.tsv')), sep="\t", row.names = F)
+# Plot for the SAUR genes
+# saur 36-like
+plot_gene("LOC113703355", directory=file.path(base_path, 'domestication'))
+# SAUR78-like LOC113695689
+plot_gene("LOC113695689", directory=file.path(base_path, 'domestication'))
+# SAUR50-like LOC113689999),
+plot_gene("LOC113689999", directory=file.path(base_path, 'domestication'))
 
-domestication_result_28 <- limma::topTreat(domestication_treat, number=Inf, coef="Pure_28 - Wild_28") |>
-	tibble::rownames_to_column("GeneID")
-write.table(domestication_result_28, file = file.path(base_path, 'domestication', paste0('Pure_28 - Wild_28.tsv')), sep="\t", row.names = F)
 
-# Consider hybrids within family for evidence of heterosis, as above, look averaged across and within each treatment.
+
+
+# Consider heterosis, as above, look averaged across treatments.
 variety_from_fam_het <- function(family_name, heterozygosity_class) {
   p <- s2c |>
 	dplyr::filter(family == family_name, heterozygosity == heterozygosity_class) |>
@@ -397,16 +271,7 @@ contrast_heterozygosity_family_string <- function(family_name, het1, het2) {
   var2 <- variety_from_fam_het(family_name, het2)
   paste0("((",var1,'.23 + ',var1, '.28)/2 - (', var2,".23 + ", var2,".28)/2)")
 }
-contrast_heterozygosity_family_string_23 <- function(family_name, het1, het2) {
-  var1 <- variety_from_fam_het(family_name, het1)
-  var2 <- variety_from_fam_het(family_name, het2)
-  paste0("(",var1,'.23 - ', var2,".23)")
-}
-contrast_heterozygosity_family_string_28 <- function(family_name, het1, het2) {
-  var1 <- variety_from_fam_het(family_name, het1)
-  var2 <- variety_from_fam_het(family_name, het2)
-  paste0("(",var1,'.28 - ', var2,".28)")
-}
+
 
 # Contrasts for heterosis
 contrast_heterosis_strings <- list(
@@ -415,23 +280,16 @@ contrast_heterosis_strings <- list(
   "Family B: Hybrid - Wild" = paste(contrast_heterozygosity_family_string("B", "Hybrid", "Wild"), collapse=' + '),
   "Family B: Hybrid - Pure" = paste(contrast_heterozygosity_family_string("B", "Hybrid", "Pure"), collapse=' + '),
   "Family C: Hybrid - Wild" = paste(contrast_heterozygosity_family_string("C", "Hybrid", "Wild"), collapse=' + '),
-  "Family C: Hybrid - Pure" = paste(contrast_heterozygosity_family_string("C", "Hybrid", "Pure"), collapse=' + '),
-  "Family A: Hybrid - Wild 23°C" = paste(contrast_heterozygosity_family_string_23("A", "Hybrid", "Wild"), collapse=' + '),
-  "Family A: Hybrid - Pure 23°C" = paste(contrast_heterozygosity_family_string_23("A", "Hybrid", "Pure"), collapse=' + '),
-  "Family B: Hybrid - Wild 23°C" = paste(contrast_heterozygosity_family_string_23("B", "Hybrid", "Wild"), collapse=' + '),
-  "Family B: Hybrid - Pure 23°C" = paste(contrast_heterozygosity_family_string_23("B", "Hybrid", "Pure"), collapse=' + '),
-  "Family C: Hybrid - Wild 23°C" = paste(contrast_heterozygosity_family_string_23("C", "Hybrid", "Wild"), collapse=' + '),
-  "Family C: Hybrid - Pure 23°C" = paste(contrast_heterozygosity_family_string_23("C", "Hybrid", "Pure"), collapse=' + '),
-  "Family A: Hybrid - Wild 28°C" = paste(contrast_heterozygosity_family_string_28("A", "Hybrid", "Wild"), collapse=' + '),
-  "Family A: Hybrid - Pure 28°C" = paste(contrast_heterozygosity_family_string_28("A", "Hybrid", "Pure"), collapse=' + '),
-  "Family B: Hybrid - Wild 28°C" = paste(contrast_heterozygosity_family_string_28("B", "Hybrid", "Wild"), collapse=' + '),
-  "Family B: Hybrid - Pure 28°C" = paste(contrast_heterozygosity_family_string_28("B", "Hybrid", "Pure"), collapse=' + '),
-  "Family C: Hybrid - Wild 28°C" = paste(contrast_heterozygosity_family_string_28("C", "Hybrid", "Wild"), collapse=' + '),
-  "Family C: Hybrid - Pure 28°C" = paste(contrast_heterozygosity_family_string_28("C", "Hybrid", "Pure"), collapse=' + ')
+  "Family C: Hybrid - Pure" = paste(contrast_heterozygosity_family_string("C", "Hybrid", "Pure"), collapse=' + ')
 )
+
 contrast_heterosis <- do.call(makeContrasts, c(contrast_heterosis_strings, list(levels=make.names(colnames(design)))))
 heterosis_fit <- limma::contrasts.fit(fit, contrast_heterosis)
 heterosis_treat <- limma::treat(heterosis_fit, lfc=lfc)
+
+#lfc_heterosis <- log2(2)
+lfc_heterosis <- lfc
+
 print("DEGs for heterosis contrasts")
 print(limma::decideTests(heterosis_treat) |> summary())
 
@@ -441,61 +299,183 @@ heterosis_result <- function(coef) {
 	tibble::rownames_to_column("GeneID")
   filename <- fs::path_sanitize(paste0(coef, '.tsv'))
   write.table(result, file = file.path(base_path, 'heterosis', filename), sep="\t", row.names = F)
+  result |>
+	  dplyr::mutate(contrast = coef)
 }
-lapply(names(contrast_heterosis_strings), heterosis_result)
+each_heterosis_result <- lapply(names(contrast_heterosis_strings), heterosis_result)
 
-heterosis_coef_groups <- list(
-  "average" = names(contrast_heterosis_strings)[1:6],
-  "23°C" = names(contrast_heterosis_strings)[7:12],
-  "28°C" = names(contrast_heterosis_strings)[13:18]
+## To be able to apply FDR correction fo heterosis candidates
+# we need to perform an analysis using the conjunction of all hybrid-parent tests.
+# this requires replicating what limma does but one-sided,
+#
+# then put it back together into a two tailed test.
+beta <- heterosis_fit$coefficients
+se <- heterosis_fit$stdev.unscaled * sqrt(heterosis_fit$s2.post)
+df <- heterosis_fit$df.total
+
+# Positive direction: beta > +LFC
+t_pos <- (beta - lfc_heterosis) / se
+p_pos <- pt(t_pos, df = df, lower.tail = FALSE)
+
+# Negative direction: beta < -LFC
+t_neg <- (-beta - lfc_heterosis) / se
+p_neg <- pt(t_neg, df = df, lower.tail = FALSE)
+
+# Six-way conjunction within each direction
+p_conj_pos <- apply(p_pos, 1, max)
+p_conj_neg <- apply(p_neg, 1, max)
+
+# Either all-positive OR all-negative
+p_conj <- pmin(p_conj_pos, p_conj_neg)
+
+# Two-sided conjunction P-value
+p_conj_2sided <- pmin(1, 2 * p_conj)
+
+q_conj <- p.adjust(p_conj_2sided, method = "BH")
+
+
+# summarise this along with evidence for global mid-parent heterosis since we don't get any candidates passing FDR
+contrast_global_heterosis_string <- paste0(
+  "(",
+  paste(contrast_heterosis_strings, collapse = " + "),
+  ")/6"
 )
-get_heterosis_candidates <- function(coef_group) {
-  print(coef_group)
-  heterosis_coefs <- heterosis_coef_groups[[coef_group]]
-  print(heterosis_coefs)
-  diff_parents <- heterosis_treat$p.value[, heterosis_coefs] |>
+
+contrast_global_heterosis <- limma::makeContrasts(
+  contrasts = contrast_global_heterosis_string,
+  levels = make.names(colnames(design))
+)
+
+heterosis_global_fit <- limma::contrasts.fit(fit, contrast_global_heterosis)
+heterosis_global_treat <- limma::treat(heterosis_global_fit, lfc=lfc_heterosis)
+
+#merged_heterosis_q_values <- purrr::reduce(each_heterosis_result, dplyr::full_join) |>
+#	dplyr::select(GeneID, adj.P.Val, contrast) |>
+#	tidyr::pivot_wider(id_cols=GeneID, names_from=contrast, values_from=adj.P.Val)
+
+
+# The conjunction test is a bit strict across families, so consider conjunction within family,
+# then stouffer to combine evidence across families
+
+family_bph_pos <- cbind(
+  "Family A" = apply(
+    p_pos[, c("Family A: Hybrid - Wild",
+              "Family A: Hybrid - Pure")],
+    1, max
+  ),
+  "Family B" = apply(
+    p_pos[, c("Family B: Hybrid - Wild",
+              "Family B: Hybrid - Pure")],
+    1, max
+  ),
+  "Family C" = apply(
+    p_pos[, c("Family C: Hybrid - Wild",
+              "Family C: Hybrid - Pure")],
+    1, max
+  )
+)
+
+family_bph_neg <- cbind(
+  "Family A" = apply(
+    p_neg[, c("Family A: Hybrid - Wild",
+              "Family A: Hybrid - Pure")],
+    1, max
+  ),
+  "Family B" = apply(
+    p_neg[, c("Family B: Hybrid - Wild",
+              "Family B: Hybrid - Pure")],
+    1, max
+  ),
+  "Family C" = apply(
+    p_neg[, c("Family C: Hybrid - Wild",
+              "Family C: Hybrid - Pure")],
+    1, max
+  )
+)
+
+family_bph_2sided <- pmin(
+  2 * pmin(family_bph_pos, family_bph_neg), 1
+)
+
+family_bph_q <- apply(
+  family_bph_2sided,
+  2,
+  p.adjust,
+  method = "BH"
+) |>
 	as.data.frame() |>
-	dplyr::filter_all(dplyr::all_vars(. <=alpha)) |>
-	row.names()
-  same_direction <- heterosis_treat$coefficients[, heterosis_coefs] |>
-	as.data.frame() |>
-	dplyr::filter(dplyr::if_all(dplyr::everything(), ~ . > 0)|dplyr::if_all(dplyr::everything(), ~ . < 0)) |>
-	row.names()
-  heterosis_candidates <- intersect(diff_parents, same_direction)
-  print(paste0("Heterosis candidates for ", coef_group, " condition:", length(heterosis_candidates)))
-  return(heterosis_candidates)
-}
+	tibble::rownames_to_column(var='GeneID') |>
+	dplyr::rename(
+		"BPH Family A" = "Family A",
+		"BPH Family B" = "Family B",
+		"BPH Family C" = "Family C"
+	)
 
-heterosis_candidates <- sapply(names(heterosis_coef_groups), get_heterosis_candidates)
-heterosis_average_qval <- heterosis_treat$p.value[heterosis_candidates$average, ][, heterosis_coef_groups$average] |>
-  apply( 2, p.adjust) |>
-  as.data.frame() |>
-  dplyr::filter_all(dplyr::all_vars(. <= alpha))
-lapply(row.names(heterosis_average_qval), plot_gene, directory=file.path(base_path, 'heterosis'))
-# A single gene, LOC113703638: GST-T1-like
 
-heterosis_23_qval <- heterosis_treat$p.value[heterosis_candidates$`23°C`, , drop=FALSE][, heterosis_coef_groups$`23°C`, drop=FALSE] |>
-  as.data.frame() |>
-  dplyr::mutate(dplyr::across(dplyr::everything(), p.adjust)) |>
-  dplyr::filter(dplyr::if_all(dplyr::everything(), ~ . <= alpha))
+# Stouffer's method combines the family-level p-values.
+# Equal weighting means each family contributes equally.
 
-lapply(row.names(heterosis_23_qval), plot_gene, directory=file.path(base_path, 'heterosis'))
-# LOC113701488 (uncharacterised)
+z_pos <- qnorm(1 - family_bph_pos)
+z_neg <- qnorm(1 - family_bph_neg)
 
-heterosis_28_qval <- heterosis_treat$p.value[heterosis_candidates$`28°C`, ][, heterosis_coef_groups$`28°C`] |>
-  apply( 2, p.adjust) |>
-  as.data.frame() |>
-  dplyr::filter_all(dplyr::all_vars(. <= alpha))
-lapply(row.names(heterosis_28_qval), plot_gene, directory=file.path(base_path, 'heterosis'))
-# A single gene LOC113723671 (uncharacterised)
+z_combined_pos <- rowSums(z_pos) / sqrt(3)
+z_combined_neg <- rowSums(z_neg) / sqrt(3)
 
-# look at the SAUR genes
-# saur 36-like
-plot_gene("LOC113703355", directory=file.path(base_path, 'domestication'))
-# SAUR78-like LOC113695689
-plot_gene("LOC113695689", directory=file.path(base_path, 'domestication'))
-# SAUR50-like LOC113689999),
-plot_gene("LOC113689999", directory=file.path(base_path, 'domestication'))
+p_combined_pos <- pnorm(
+  z_combined_pos,
+  lower.tail = FALSE
+)
+
+p_combined_neg <- pnorm(
+  z_combined_neg,
+  lower.tail = FALSE
+)
+
+p_combined_bph <- pmin(
+  p_combined_pos,
+  p_combined_neg
+)
+
+p_combined_bph_2sided <- pmin(
+  2 * p_combined_bph,
+  1
+)
+
+q_combined_bph <- p.adjust(
+  p_combined_bph_2sided,
+  method = "BH"
+)
+
+
+heterosis_table <- limma::topTreat(heterosis_global_treat, number=Inf, sort.by="none") |>
+ 	tibble::rownames_to_column('GeneID') |>
+	#dplyr::left_join(family_bph_q, by='GeneID') |>
+	dplyr::mutate(
+		p_BPH=p_conj,
+		q_BPH=q_conj,
+		p_BPH_Combined=p_combined_bph_2sided,
+		q_BPH_Combined=q_combined_bph,
+	) |>
+	dplyr::select(-rowMeans.txi_kallisto.length., -AveExpr, -t) |>
+	dplyr::arrange(q_BPH_Combined, q_BPH, adj.P.Val)
+
+write.table(heterosis_table, file = file.path(base_path, 'heterosis', paste0('heterosis_with_conjunction.tsv')), sep="\t", row.names = F)
+
+heterosis_candidates <- heterosis_table |>
+	dplyr::filter(adj.P.Val <= alpha) |>
+	dplyr::pull(GeneID)
+
+length(heterosis_candidates)
+# 204 genes displaying evidence of MPH, though without the more formal conjunction testing.
+# One of these emerges as the best candidate for the more stringent test of BPH, but still fails FDR.
+# LOC113703638: GST-T1-like.
+# Two genes emerge when we form the conjunction within family and aggregate across families using stouffer method.
+# These are the same GST-T1-like and LOC113718888,
+# a predicted Cell cycle organisation.organelle division.mitochondrion and peroxisome division.DRP3-recruiting factor (FIS1)
+# like gene, FIS1 is associated with peroxisome formation.
+# https://pmc.ncbi.nlm.nih.gov/articles/PMC6722239/
+# So potentially increased peroxisome division as sites to manage redox stress?'
+
 
 sink(NULL, type="message")
 sink(NULL, type="output")
