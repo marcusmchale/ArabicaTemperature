@@ -1,0 +1,5 @@
+Plant, Reason
+3, dead
+62, dead
+28, placed in wrong chamber
+64, placed in wrong chamber
